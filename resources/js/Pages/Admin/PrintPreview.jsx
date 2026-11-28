@@ -750,6 +750,80 @@ function ZmiApplicationForm({ client, cvOnly = false, showCvPage = false }) {
         </section>
     );
 
+    const printDocument = () => {
+        const source = document.querySelector('.print-document');
+        if (!source) return;
+
+        const printWindow = window.open('', '_blank', 'width=1100,height=800');
+        if (!printWindow) return;
+
+        const styles = Array.from(document.querySelectorAll('style')).map((style) => style.outerHTML).join('\n');
+        const stylesheets = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map((link) => link.outerHTML).join('\n');
+
+        printWindow.document.open();
+        printWindow.document.write(`<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>${FORM_TITLES[selectedForm]} - ${fullName}</title>
+${stylesheets}
+${styles}
+<style>
+@media print {
+  @page { size: A4 landscape; margin: 6mm; }
+  html, body { width: 100%; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+  body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  .print-document { display: block !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+  .print-page { display: block !important; width: 100% !important; max-width: none !important; box-shadow: none !important; margin: 0 !important; }
+}
+</style>
+</head>
+<body>${source.outerHTML}</body>
+</html>`);
+        printWindow.document.close();
+
+        setTimeout(() => {
+            printWindow.focus();
+            printWindow.print();
+        }, 500);
+    };
+
+    const downloadWordDocument = () => {
+        const source = document.querySelector('.print-document');
+        if (!source) return;
+
+        const clone = source.cloneNode(true);
+        clone.removeAttribute('class');
+        const safeName = (fullName || 'Seafarer').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'seafarer';
+
+        const html = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="utf-8">
+<meta name="ProgId" content="Word.Document">
+<meta name="Generator" content="Microsoft Word">
+<style>
+table { border-collapse: collapse; width: 100%; }
+td, th { border: 1px solid #000; padding: 3px; vertical-align: top; }
+body { font-family: Arial, sans-serif; font-size: 10pt; }
+section { page-break-after: always; }
+section:last-child { page-break-after: auto; }
+</style>
+</head>
+<body>${clone.outerHTML}</body>
+</html>`;
+
+        const blob = new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `Alpha-Omega-${safeName}.doc`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
     return (
         <>
             <section className={cvOnly ? 'hidden' : 'zmi-page zmi-page-portrait print-page print-page-portrait relative min-h-[1120px] bg-white p-8 pb-20 shadow-sm'}>
@@ -1225,6 +1299,9 @@ function FleetApplicationForm({ client, title, heading = title, showDocumentHead
 
 const FORM_TITLES = {
     complete: 'Complete Print Preview',
+
+
+
     personal: 'Personal Data Printout',
     certificates: 'Certificates and References Printout',
     sea_service: 'Sea Service Printout',
@@ -1249,6 +1326,7 @@ export default function PrintPreview({ client, printForm = 'complete' }) {
     const showZmiCv = selectedForm === 'zmi_cv';
     const showFlexFleet = selectedForm === 'flex_fleet';
     const showDynamic = selectedForm === 'dynamic';
+    const isAlphaOmegaLayout = showPersonal || showCertificates || showSeaService || showDeckOfficer;
     const visiblePageCount = [showPersonal, showCertificates, showSeaService, showDeckOfficer].filter(Boolean).length;
     const pageLabel = (pageNumber) => `Page ${pageNumber} of ${visiblePageCount}`;
     const personalFields = [
@@ -1300,6 +1378,105 @@ export default function PrintPreview({ client, printForm = 'complete' }) {
         { key: 'date_of_expiry', label: 'Date of Expiry' },
     ];
 
+    const printDocument = () => {
+        const source = document.querySelector('.print-document');
+        if (!source) return;
+
+        const printWindow = window.open('', '_blank', 'width=1100,height=800');
+        if (!printWindow) return;
+
+        const styles = Array.from(document.querySelectorAll('style')).map((style) => style.outerHTML).join('\n');
+        const stylesheets = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map((link) => link.outerHTML).join('\n');
+
+        printWindow.document.open();
+        printWindow.document.write(`<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>${FORM_TITLES[selectedForm]} - ${fullName}</title>
+${stylesheets}
+${styles}
+<style>
+@media print {
+  @page { size: A4 landscape; margin: 6mm; }
+  html, body { width: 100%; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+  body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  .print-document { display: block !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+  .print-page { display: block !important; width: 100% !important; max-width: none !important; box-shadow: none !important; margin: 0 !important; }
+}
+</style>
+</head>
+<body>${source.outerHTML}</body>
+</html>`);
+        printWindow.document.close();
+
+        setTimeout(() => {
+            printWindow.focus();
+            printWindow.print();
+        }, 500);
+    };
+
+    const downloadWordDocument = () => {
+        const source = document.querySelector('.print-document');
+        if (!source) return;
+
+        const clone = source.cloneNode(true);
+        clone.removeAttribute('class');
+        const safeName = (fullName || 'Seafarer').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'seafarer';
+
+        if (showZmi) {
+            const sourceElements = [source, ...source.querySelectorAll('*')];
+            const clonedElements = [clone, ...clone.querySelectorAll('*')];
+            const styleProperties = ['display', 'box-sizing', 'width', 'height', 'min-height', 'padding', 'margin', 'border', 'border-collapse', 'table-layout', 'vertical-align', 'text-align', 'font-family', 'font-size', 'font-weight', 'line-height', 'color', 'background-color', 'object-fit', 'white-space', 'overflow', 'position', 'gap', 'grid-template-columns'];
+
+            sourceElements.forEach((element, index) => {
+                const computed = window.getComputedStyle(element);
+                styleProperties.forEach((property) => {
+                    const value = computed.getPropertyValue(property);
+                    if (value) clonedElements[index].style.setProperty(property, value);
+                });
+            });
+            clonedElements.filter((element) => element.tagName === 'IMG').forEach((image) => {
+                image.src = new URL(image.getAttribute('src'), window.location.origin).href;
+            });
+        }
+
+            const zmiWordPageStyles = showZmi ? `
+        @page ZmiPortrait { size: 8.5in 11in; mso-page-orientation: portrait; margin: 0.4in; }
+        @page ZmiLandscape { size: 11in 8.5in; mso-page-orientation: landscape; margin: 0.25in; }
+        .zmi-page-portrait { page: ZmiPortrait; }
+        .zmi-page-landscape { page: ZmiLandscape; }
+        ` : '';
+
+        const html = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="utf-8">
+<meta name="ProgId" content="Word.Document">
+<meta name="Generator" content="Microsoft Word">
+<style>
+table { border-collapse: collapse; width: 100%; }
+td, th { border: 1px solid #000; padding: 3px; vertical-align: top; }
+body { font-family: Arial, sans-serif; font-size: 10pt; }
+section { page-break-after: always; }
+section:last-child { page-break-after: auto; }
+${zmiWordPageStyles}
+</style>
+</head>
+<body>${clone.outerHTML}</body>
+</html>`;
+
+        const blob = new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${showZmi ? 'ZMI-Application' : 'Alpha-Omega'}-${safeName}.doc`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
     return (
         <AdminTabs activeTab="clients" title={FORM_TITLES[selectedForm]}>
             <div className="min-h-screen bg-slate-100 py-5 text-slate-950 print:bg-white print:py-0">
@@ -1348,9 +1525,19 @@ export default function PrintPreview({ client, printForm = 'complete' }) {
                             Export Sea Service Excel
                         </a>
                     )}
+                    {(isAlphaOmegaLayout || showZmi) && (
+                        <button
+                            type="button"
+                            onClick={downloadWordDocument}
+                            className="inline-flex items-center gap-2 rounded bg-[#1F6F5C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#175846]"
+                        >
+                            <Download size={16} />
+                            Download Word
+                        </button>
+                    )}
                     <button
                         type="button"
-                        onClick={() => window.print()}
+                        onClick={printDocument}
                         className="inline-flex items-center gap-2 rounded bg-[#0A2436] px-4 py-2 text-sm font-semibold text-white hover:bg-[#12364F]"
                     >
                         <Printer size={16} />

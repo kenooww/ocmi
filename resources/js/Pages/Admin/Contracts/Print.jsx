@@ -162,12 +162,12 @@ export default function ContractPrint({ contract }) {
                                     <span className="identifier-value">{display(c.registration_no)}</span>
                                 </td>
                                 <td style={{ width: '33.333%', paddingLeft: '8px' }}>
-                                    <span className="identifier-label">SRB No.</span>
-                                    <span className="identifier-value">{display(c.srb_no)}</span>
+                                    <span className="identifier-label">SRB No.: </span>
+                                    <span className="identifier-value" style={{ textIndent: '5px' }}> &nbsp;&nbsp;&nbsp;{display(c.srb_no)}</span>
                                 </td>
                                 <td style={{ width: '33.333%', paddingLeft: '8px' }}>
-                                    <span className="identifier-label">SID No.</span>
-                                    <span className="identifier-value">{display(c.sid_no)}</span>
+                                    <span className="identifier-label">SID No.: </span>
+                                    <span className="identifier-value" style={{ textIndent: '5px' }}>{display(c.sid_no)}</span>
                                 </td>
                             </tr>
                         </tbody>

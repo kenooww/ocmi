@@ -47,43 +47,43 @@ export async function buildContractPdf(templateBytes, contract, allotmentTemplat
         });
     };
 
-    // Exact label baselines extracted from Contract.pdf (612 x 936 points).
-    putBaseline(145, 746, 430, c.seafarer_name, 8.5, true);
-    putBaseline(145, 733, 115, formatDate(c.date_of_birth), 8);
-    putBaseline(390, 733, 185, c.place_of_birth, 8);
-    putBaseline(180, 720, 395, c.permanent_address, 7.5);
+    // Text baselines match the printed rows in Contract.pdf (612 x 936 points).
+    putBaseline(121, 751, 458, c.seafarer_name, 8.5, true);
+    putBaseline(165, 739, 190, formatDate(c.date_of_birth), 8);
+    putBaseline(362, 739, 214, c.place_of_birth, 8);
+    putBaseline(189, 726, 390, c.permanent_address, 7.5);
 
-    putBaseline(205, 708, 65, c.registration_no, 7);
-    putBaseline(330, 708, 65, c.srb_no, 7);
-    putBaseline(490, 708, 85, c.sid_no, 7);
+    putBaseline(175, 713, 160, c.registration_no, 7);
+    putBaseline(342, 713, 125, c.srb_no, 7);
+    putBaseline(474, 713, 102, c.sid_no, 7);
 
-    putBaseline(235, 654, 340, c.agency_name, 8, true);
-    putBaseline(245, 641, 330, c.dmw_agency_principal, 8);
-    putBaseline(210, 628, 365, c.principal_name, 8);
-    putBaseline(145, 615, 430, c.shipper_name, 8);
-    putBaseline(155, 602, 420, c.shipper_address, 7.5);
+    putBaseline(208, 659, 368, c.agency_name, 8, true);
+    putBaseline(257, 647, 319, c.dmw_agency_principal, 8);
+    putBaseline(268, 634, 308, c.principal_address, 7.5);
+    putBaseline(168, 621, 408, c.shipper_name || c.principal_name, 8);
+    putBaseline(179, 609, 397, c.shipper_address, 7.5);
 
-    putBaseline(145, 552, 430, c.vessel_name, 8);
-    putBaseline(92, 539, 85, c.imo_number, 8);
-    putBaseline(220, 539, 145, c.flag, 8);
-    putBaseline(475, 539, 100, c.vessel_type, 8);
-    putBaseline(205, 526, 58, c.gross_registered_tonnage, 8);
-    putBaseline(300, 526, 55, c.year_built, 8);
-    putBaseline(500, 526, 75, c.classification_society, 8);
+    putBaseline(111, 558, 467, c.vessel_name, 8);
+    putBaseline(75, 545, 122, c.imo_number, 8);
+    putBaseline(203, 545, 230, c.flag, 8);
+    putBaseline(440, 545, 137, c.vessel_type, 8);
+    putBaseline(198, 533, 111, c.gross_registered_tonnage, 8);
+    putBaseline(313, 533, 157, c.year_built, 8);
+    putBaseline(474, 533, 103, c.classification_society, 8);
 
-    putBaseline(170, 452, 400, c.duration, 8);
-    putBaseline(120, 439, 450, c.position, 8);
-    putBaseline(175, 426, 395, c.basic_monthly_salary, 8);
-    putBaseline(160, 413, 410, c.hours_of_work, 8);
-    putBaseline(125, 400, 445, c.overtime, 8);
-    putBaseline(115, 387, 455, c.leave_pay, 8);
-    putBaseline(125, 375, 445, c.coverage_of_cba, 8);
-    putBaseline(260, 362, 310, c.collective_bargaining_agreement || 'NONE', 8);
+    putBaseline(172, 457, 398, c.duration, 8);
+    putBaseline(111, 444, 459, c.position, 8);
+    putBaseline(178, 431, 392, c.basic_monthly_salary, 8);
+    putBaseline(142, 419, 428, c.hours_of_work, 8);
+    putBaseline(117, 406, 453, c.overtime, 8);
+    putBaseline(124, 393, 446, c.leave_pay, 8);
+    putBaseline(133, 381, 437, c.coverage_of_cba, 8);
+    putBaseline(264, 368, 306, c.collective_bargaining_agreement || 'NONE', 8);
 
     const witness = formatWitnessDate(c.contract_date);
-    putBaseline(318, 225, 45, witness.day, 7.5);
-    putBaseline(390, 225, 115, witness.monthYear, 7.5);
-    putBaseline(500, 225, 75, c.contract_place, 7.5);
+    putBaseline(366, 229, 62, witness.day, 7.5);
+    putBaseline(432, 229, 82, witness.monthYear, 7.5);
+    putBaseline(521, 229, 56, c.contract_place, 7.5);
 
     putBaseline(42, 166, 220, c.seafarer_signature_name, 8, true);
     putBaseline(330, 166, 220, c.employer_name, 8, true);
@@ -98,12 +98,12 @@ export async function buildContractPdf(templateBytes, contract, allotmentTemplat
         const allotmentPdf = await PDFDocument.load(allotmentTemplateBytes);
         const [allotmentCover, allotmentReminder] = await pdf.copyPages(allotmentPdf, [0, 1]);
 
-        const textOnAllotment = (value, x, y, size = 7.5, useBold = false) => {
+        const textOnAllotment = (value, x, y, size = 7.5, useBold = false, width = 155) => {
             const content = upper(value);
             if (!content) return;
 
             let fittedSize = size;
-            while (fittedSize > 5.5 && font.widthOfTextAtSize(content, fittedSize) > 155) {
+            while (fittedSize > 5.5 && font.widthOfTextAtSize(content, fittedSize) > width - 4) {
                 fittedSize -= 0.25;
             }
 
@@ -116,24 +116,16 @@ export async function buildContractPdf(templateBytes, contract, allotmentTemplat
             });
         };
 
-        // Crew details — coordinates match the uploaded ACC01 form.
-        textOnAllotment(c.allotment_seafarer_name || c.seafarer_name, 72, 702, 8, true);
-        textOnAllotment(c.allotment_position || c.position, 72, 668, 8);
-        textOnAllotment(c.allotment_vessel_name || c.vessel_name, 72, 634, 8);
-        textOnAllotment(c.allotment_monthly_salary || c.basic_monthly_salary, 72, 600, 8);
-        textOnAllotment('', 72, 566, 8);
-        textOnAllotment(c.leave_pay, 72, 532, 8);
-        textOnAllotment('', 72, 498, 8);
-        textOnAllotment('', 72, 464, 8);
-        textOnAllotment('', 72, 430, 8);
-        textOnAllotment('', 72, 396, 8);
-
-        textOnAllotment(c.srb_no, 330, 702, 8);
-        textOnAllotment(c.registration_no, 330, 668, 8);
-        textOnAllotment(c.sid_no, 330, 634, 8);
-        textOnAllotment(formatDate(c.date_of_birth), 330, 600, 8);
-        textOnAllotment(c.place_of_birth, 330, 566, 8);
-        textOnAllotment(c.permanent_address, 330, 532, 7);
+        // Crew table values are placed in the second and fourth columns.
+        textOnAllotment(c.allotment_seafarer_name || c.seafarer_name, 170, 888, 8, true, 130);
+        textOnAllotment(c.allotment_position || c.position, 394, 888, 8);
+        textOnAllotment(c.allotment_vessel_name || c.vessel_name, 170, 876, 8, false, 130);
+        textOnAllotment(c.allotment_monthly_salary || c.basic_monthly_salary, 170, 864, 8, false, 130);
+        textOnAllotment(c.overtime, 170, 851, 8, false, 130);
+        textOnAllotment(c.leave_pay, 170, 839, 8, false, 130);
+        textOnAllotment(formatDate(c.date_of_birth), 394, 839, 8);
+        textOnAllotment(c.place_of_birth, 394, 827, 8);
+        textOnAllotment(c.permanent_address, 394, 796, 7);
 
         const allotments = [
             { amount: c.allotment_amount, name: c.allottee_name, relationship: c.allottee_relationship, address: c.allottee_address, bank: c.allottee_bank, account: c.allottee_account_number },
@@ -142,25 +134,22 @@ export async function buildContractPdf(templateBytes, contract, allotmentTemplat
         ];
 
         const allotteeRows = [
-            { top: 314, nameY: 276, addressY: 232, relationY: 276, allotmentY: 232, paymentY: 205, bankY: 205 },
-            { top: 182, nameY: 144, addressY: 100, relationY: 144, allotmentY: 100, paymentY: 73, bankY: 73 },
-            { top: 50, nameY: 12, addressY: -32, relationY: 12, allotmentY: -32, paymentY: -59, bankY: -59 },
+            { nameY: 742, addressY: 724, relationY: 742, amountY: 724, accountY: 688, bankY: 665 },
+            { nameY: 624, addressY: 606, relationY: 624, amountY: 606, accountY: 570, bankY: 547 },
+            { nameY: 507, addressY: 489, relationY: 507, amountY: 489, accountY: 453, bankY: 430 },
         ];
 
         allotments.forEach((allotment, index) => {
             const row = allotteeRows[index];
-            textOnAllotment(allotment.name, 72, row.nameY, 8, true);
-            textOnAllotment(allotment.address, 72, row.addressY, 7);
-            textOnAllotment(allotment.relationship, 330, row.relationY, 8);
-            textOnAllotment(allotment.amount, 330, row.allotmentY, 8);
-            textOnAllotment('', 330, row.paymentY, 8);
-            textOnAllotment(allotment.account, 330, row.bankY, 7);
-            textOnAllotment(allotment.bank, 450, row.bankY - 18, 7);
-            textOnAllotment(allotment.address, 450, row.bankY - 36, 7);
+            textOnAllotment(allotment.name, 170, row.nameY, 8, true, 130);
+            textOnAllotment(allotment.address, 170, row.addressY, 7, false, 130);
+            textOnAllotment(allotment.relationship, 394, row.relationY, 8);
+            textOnAllotment(allotment.amount, 394, row.amountY, 8);
+            textOnAllotment(allotment.account, 394, row.accountY, 7);
+            textOnAllotment(allotment.bank, 394, row.bankY, 7);
         });
 
-        const signed = formatWitnessDate(c.allotment_date);
-        textOnAllotment(signed.day ? `${signed.day} ${signed.monthYear}` : c.allotment_date, 290, 102, 8);
+        textOnAllotment(formatDate(c.allotment_date), 447, 251, 7.5, false, 100);
 
         pdf.addPage(allotmentCover);
         pdf.addPage(allotmentReminder);
