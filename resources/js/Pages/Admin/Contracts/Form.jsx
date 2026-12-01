@@ -100,7 +100,19 @@ export default function ContractForm({ contract, seafarers = [], principals = []
             {type === 'textarea' ? (
                 <textarea rows={options.rows || 3} value={data[key] || ''} onChange={(event) => setData(key, event.target.value)} className="w-full rounded border-slate-300 text-sm focus:border-[#B8863B] focus:ring-[#B8863B]" />
             ) : (
-                <input type={type} value={data[key] || ''} onChange={(event) => setData(key, event.target.value)} required={options.required || false} disabled={options.disabled || false} className="w-full rounded border-slate-300 text-sm focus:border-[#B8863B] focus:ring-[#B8863B] disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500" />
+                <input
+                    type={type}
+                    value={data[key] || ''}
+                    onChange={(event) => setData(key, event.target.value)}
+                    required={options.required || false}
+                    disabled={options.disabled || false}
+                    min={options.min}
+                    max={options.max}
+                    step={options.step}
+                    inputMode={options.inputMode}
+                    pattern={options.pattern}
+                    className="w-full rounded border-slate-300 text-sm focus:border-[#B8863B] focus:ring-[#B8863B] disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+                />
             )}
             {errors[key] && <span className="mt-1 block text-xs text-red-600">{errors[key]}</span>}
         </label>
@@ -236,12 +248,12 @@ export default function ContractForm({ contract, seafarers = [], principals = []
                         </Section>
 
                         <Section title="Contract Terms">
-                            {field('duration', 'Duration of Contract')}
+                            {field('duration', 'Duration of Contract', 'number', { min: 0, step: 1, inputMode: 'numeric', pattern: '[0-9]*' })}
                             {field('position', 'Position')}
-                            {field('basic_monthly_salary', 'Basic Monthly Salary')}
-                            {field('hours_of_work', 'Hours of Work')}
-                            {field('overtime', 'Overtime')}
-                            {field('leave_pay', 'Leave Pay')}
+                            {field('basic_monthly_salary', 'Basic Monthly Salary', 'number', { min: 0, step: '0.01', inputMode: 'decimal', pattern: '[0-9]*(\\.[0-9]+)?' })}
+                            {field('hours_of_work', 'Hours of Work', 'number', { min: 0, step: '0.01', inputMode: 'decimal', pattern: '[0-9]*(\\.[0-9]+)?' })}
+                            {field('overtime', 'Overtime', 'number', { min: 0, step: '0.01', inputMode: 'decimal', pattern: '[0-9]*(\\.[0-9]+)?' })}
+                            {field('leave_pay', 'Leave Pay', 'number', { min: 0, step: '0.01', inputMode: 'decimal', pattern: '[0-9]*(\\.[0-9]+)?' })}
                             {field('coverage_of_cba', 'Point of Hire')}
                             {field('collective_bargaining_agreement', 'Collective Bargaining Agreement (If Any)')}
                             {field('contract_date', 'Contract Date', 'date', { required: data.contract_status === 'End Contract' })}
@@ -314,7 +326,7 @@ export default function ContractForm({ contract, seafarers = [], principals = []
                                             <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-500">#{number}</span>
                                         </div>
                                         <div className="grid gap-4 p-5">
-                                            {field(amountKey, 'Amount of Allotment')}
+                                            {field(amountKey, 'Amount of Allotment', 'number', { min: 0, step: '0.01', inputMode: 'decimal', pattern: '[0-9]*(\\.[0-9]+)?' })}
                                             {field(nameKey, 'Name of Allottee')}
                                             {field(relationshipKey, 'Relationship to Seafarer')}
                                             {field(addressKey, 'Address', 'textarea', { rows: 3 })}

@@ -1,0 +1,164 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\JobPosting;
+use App\Models\Rank;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+class JobPostingsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_admin_can_publish_edit_close_and_reopen_rank_based_jobs(): void
+    {
+        $rank = Rank::create(['rank_name' => 'Chief Officer']);
+        $otherRank = Rank::create(['rank_name' => 'Second Officer']);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $list = route('admin.job-postings.index');
+
+        $this->actingAs($admin)->get($list)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Admin/JobPostings')
+            ->where('ranks.0.id', $rank->id)
+            ->where('ranks.1.id', $otherRank->id));
+
+        $this->from($list)->post(route('admin.job-postings.store'), [
+            'rank_id' => $rank->id,
+            'rank_name' => 'Ignored client label',
+            'description' => "Join a vessel crew.\nValid certificates required.",
+            'available_slots' => 3,
+            'is_open' => false,
+        ])->assertRedirect($list)->assertSessionHasNoErrors();
+
+        $posting = JobPosting::sole();
+        $this->assertTrue($posting->is_open);
+        $this->assertSame($rank->rank_name, $posting->rank_name);
+        $this->assertSame(3, $posting->available_slots);
+        $this->get($list)->assertInertia(fn (Assert $page) => $page
+            ->where('jobPostings.0.available_slots', $posting->available_slots));
+
+        foreach (['/', '/homepage'] as $url) {
+            $this->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page
+                ->component('Homepage')
+                ->has('jobPostings.data', 1)
+                ->where('jobPostings.data.0.rank_name', $rank->rank_name)
+                ->where('jobPostings.data.0.description', $posting->description)
+                ->where('jobPostings.data.0.available_slots', $posting->available_slots)
+                ->missing('jobPostings.data.0.rank_id')
+                ->missing('jobPostings.data.0.qualifications'));
+        }
+
+        $this->from($list)->put(route('admin.job-postings.update', $posting), [
+            'rank_id' => $otherRank->id,
+            'description' => 'Updated requirements.',
+            'available_slots' => 1,
+        ])->assertRedirect($list)->assertSessionHasNoErrors();
+
+        $status = route('admin.job-postings.status.update', $posting);
+        $this->from($list)->patch($status, ['is_open' => false])->assertRedirect($list);
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->has('jobPostings.data', 0));
+
+        $this->from($list)->patch($status, ['is_open' => true])->assertRedirect($list);
+        $this->get('/')->assertInertia(fn (Assert $page) => $page
+            ->has('jobPostings.data', 1)
+            ->where('jobPostings.data.0.rank_name', $otherRank->rank_name)
+            ->where('jobPostings.data.0.description', 'Updated requirements.')
+            ->where('jobPostings.data.0.available_slots', 1));
+
+        $otherRank->delete();
+        $this->assertNull($posting->fresh()->rank_id);
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->where('jobPostings.data.0.rank_name', 'Second Officer'));
+    }
+
+    public function test_available_slots_accepts_only_positive_whole_numbers_when_supplied(): void
+    {
+        $rank = Rank::create(['rank_name' => 'Chief Officer']);
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $payload = ['rank_id' => $rank->id, 'description' => 'An open position.'];
+
+        foreach ([0, -1, 2.5, 'three'] as $invalid) {
+            $this->post(route('admin.job-postings.store'), [...$payload, 'available_slots' => $invalid])
+                ->assertSessionHasErrors('available_slots');
+        }
+
+        $this->assertDatabaseCount('job_postings', 0);
+        $this->post(route('admin.job-postings.store'), [...$payload, 'available_slots' => null])
+            ->assertSessionHasNoErrors();
+        $this->assertNull(JobPosting::sole()->available_slots);
+    }
+
+    public function test_posting_requires_an_admin_and_an_existing_rank(): void
+    {
+        $list = route('admin.job-postings.index');
+        $store = route('admin.job-postings.store');
+
+        $this->post($store)->assertRedirect(route('admin.login'));
+        $this->actingAs(User::factory()->create(['role' => 'staff']))->get($list)->assertForbidden();
+        $this->post($store)->assertForbidden();
+
+        $this->actingAs(User::factory()->create(['role' => 'admin']))
+            ->from($list)->post($store, ['rank_id' => 999, 'description' => 'A description.'])
+            ->assertRedirect($list)->assertSessionHasErrors('rank_id');
+
+        $this->assertDatabaseCount('job_postings', 0);
+    }
+
+    public function test_homepage_lists_four_open_jobs_per_page_newest_first(): void
+    {
+        foreach (range(1, 7) as $number) {
+            JobPosting::create([
+                'rank_name' => 'Able Seafarer',
+                'description' => "Opening {$number}",
+                'is_open' => $number !== 7,
+            ]);
+        }
+
+        $this->get('/')->assertInertia(fn (Assert $page) => $page
+            ->has('jobPostings.data', 4)
+            ->where('jobPostings.total', 6)
+            ->where('jobPostings.data.0.description', 'Opening 6')
+            ->where('jobPostings.data.3.description', 'Opening 3')
+            ->where('jobPostings.data.0.available_slots', null));
+
+        $this->get('/homepage?jobs_page=2')->assertInertia(fn (Assert $page) => $page
+            ->has('jobPostings.data', 2)
+            ->where('jobPostings.current_page', 2)
+            ->where('jobPostings.data.0.description', 'Opening 2')
+            ->where('jobPostings.data.1.description', 'Opening 1'));
+    }
+
+    public function test_homepage_searches_open_jobs_by_rank_or_description_and_preserves_the_filter(): void
+    {
+        $postings = [
+            ['Deck Officer', 'Navigation duties', true],
+            ['Able Seafarer', 'Assist on deck', true],
+            ['Deck Cadet', 'Training berth', true],
+            ['Deck Foreman', 'Offshore support', true],
+            ['Deck Rating', 'Safety rounds', true],
+            ['Deck Supervisor', 'Closed position', false],
+            ['Chief Engineer', 'Engine room duties', true],
+        ];
+
+        foreach ($postings as [$rank, $description, $open]) {
+            JobPosting::create(['rank_name' => $rank, 'description' => $description, 'is_open' => $open]);
+        }
+
+        $this->get('/homepage?jobs_search=%20DECK%20')->assertInertia(fn (Assert $page) => $page
+            ->where('jobSearch', 'DECK')
+            ->has('jobPostings.data', 4)
+            ->where('jobPostings.total', 5)
+            ->where('jobPostings.data.3.rank_name', 'Able Seafarer')
+            ->where('jobPostings.next_page_url', route('homepage', ['jobs_search' => 'DECK', 'jobs_page' => 2])));
+
+        $this->get('/homepage?jobs_search=DECK&jobs_page=2')->assertInertia(fn (Assert $page) => $page
+            ->has('jobPostings.data', 1)
+            ->where('jobPostings.data.0.rank_name', 'Deck Officer'));
+
+        $this->get('/?jobs_search=%25')->assertInertia(fn (Assert $page) => $page
+            ->where('jobSearch', '%')
+            ->has('jobPostings.data', 0));
+    }
+}

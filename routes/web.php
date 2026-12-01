@@ -1,13 +1,14 @@
 <?php 
 use App\Http\Controllers\Admin\AdminController;
+use App\Http\Controllers\Admin\JobPostingController;
 use App\Http\Controllers\ClientAuthController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\HomepageController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
-Route::get('/', fn () => Inertia::render('Homepage'))->name('home');
-Route::get('/homepage', fn () => Inertia::render('Homepage'))->name('homepage');
+Route::get('/', HomepageController::class)->name('home');
+Route::get('/homepage', HomepageController::class)->name('homepage');
 
 Route::get('/inquiry', [\App\Http\Controllers\InquiryController::class, 'create'])->name('inquiry.create');
 Route::post('/inquiry', [\App\Http\Controllers\InquiryController::class, 'store'])->middleware('throttle:5,1')->name('inquiry.store');
@@ -66,6 +67,10 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::delete('/principals/{principal}', [AdminController::class, 'deletePrincipal'])->name('principals.destroy');
 
     Route::middleware('admin.role')->group(function () {
+        Route::get('/job-postings', [JobPostingController::class, 'index'])->name('job-postings.index');
+        Route::post('/job-postings', [JobPostingController::class, 'store'])->name('job-postings.store');
+        Route::put('/job-postings/{jobPosting}', [JobPostingController::class, 'update'])->name('job-postings.update');
+        Route::patch('/job-postings/{jobPosting}/status', [JobPostingController::class, 'updateStatus'])->name('job-postings.status.update');
         Route::get('/company-settings', [AdminController::class, 'companySettings'])->name('company-settings.edit');
         Route::put('/company-settings', [AdminController::class, 'updateCompanySettings'])->name('company-settings.update');
         Route::get('/users', [AdminController::class, 'usersIndex'])->name('users.index');
@@ -94,6 +99,13 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::put('/contracts/{contract}', [\App\Http\Controllers\Admin\SeafarerContractController::class, 'update'])->name('contracts.update');
     Route::delete('/contracts/{contract}', [\App\Http\Controllers\Admin\SeafarerContractController::class, 'destroy'])->name('contracts.destroy');
     Route::get('/contracts/{contract}/print', [\App\Http\Controllers\Admin\SeafarerContractController::class, 'print'])->name('contracts.print');
+
+    Route::get('/payroll', [\App\Http\Controllers\Admin\PayrollController::class, 'index'])->name('payroll.index');
+    Route::get('/payroll/create-period', [\App\Http\Controllers\Admin\PayrollController::class, 'create'])->name('payroll.create');
+    Route::post('/payroll/periods', [\App\Http\Controllers\Admin\PayrollController::class, 'store'])->name('payroll.store');
+    Route::get('/payroll/periods/{period}', [\App\Http\Controllers\Admin\PayrollController::class, 'show'])->name('payroll.show');
+    Route::patch('/payroll/entries/{entry}/status', [\App\Http\Controllers\Admin\PayrollController::class, 'updateEntryStatus'])->name('payroll.entries.status');
+    Route::delete('/payroll/periods/{period}', [\App\Http\Controllers\Admin\PayrollController::class, 'destroy'])->name('payroll.destroy');
 });
 Route::post('/logout', [AdminController::class, 'logout'])->name('logout');
 

@@ -1,62 +1,105 @@
+import { Document, ImageRun, Packer, Paragraph, SectionType, TextRun } from 'docx';
+import { ShapeRun } from 'docx/shapes';
+import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
-const PDF_POINTS_TO_DOCX_PIXELS = 96 / 72;
-const PDF_POINTS_TO_TWIPS = 20;
+const PX_PER_POINT = 96 / 72;
+const TWIPS_PER_POINT = 20;
+const EMUS_PER_POINT = 12700;
 
-export async function buildZmiWordDocument(pdfBytes) {
-    const [pdfjs, { Document, ImageRun, Packer, Paragraph, SectionType }] = await Promise.all([
-        import('pdfjs-dist'),
-        import('docx'),
-    ]);
-    pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+async function renderPage(page) {
+    const viewport = page.getViewport({ scale: 3 });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
 
-    const loadingTask = pdfjs.getDocument({ data: pdfBytes });
-    const pdf = await loadingTask.promise;
     try {
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Unable to prepare a form page for Word.');
+        await page.render({ canvasContext: context, viewport, background: '#ffffff' }).promise;
+
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+        if (!blob) throw new Error('Unable to encode a form page for Word.');
+        return new Uint8Array(await blob.arrayBuffer());
+    } finally {
+        canvas.width = 0;
+        canvas.height = 0;
+        page.cleanup();
+    }
+}
+
+function editableField(field) {
+    const fontSize = Math.round(field.size * 2);
+    // The PDF coordinates describe a baseline, while Word positions the top of the line box.
+    const top = field.baseline - (fontSize / 2) * 0.9;
+    const left = field.x - (field.align === 'center' ? 1 : 0);
+    return new ShapeRun({
+        type: 'rectangle',
+        line: 'none',
+        transformation: {
+            width: (field.width + 2) * PX_PER_POINT,
+            height: Math.max(field.bottom - top, field.lines.length * field.lineHeight) * PX_PER_POINT,
+        },
+        floating: {
+            zIndex: 2,
+            horizontalPosition: { relative: 'page', offset: Math.round(left * EMUS_PER_POINT) },
+            verticalPosition: { relative: 'page', offset: Math.round(top * EMUS_PER_POINT) },
+            wrap: { type: 'none' },
+        },
+        textOptions: {
+            verticalAlignment: 'top',
+            margins: { top: 0, right: 0, bottom: 0, left: 0 },
+        },
+        children: [new Paragraph({
+            alignment: field.align,
+            spacing: { before: 0, after: 0, line: Math.round(field.lineHeight * TWIPS_PER_POINT), lineRule: 'exact' },
+            children: field.lines.map((line, index) => new TextRun({
+                text: line, break: index ? 1 : 0, font: 'Arial', size: fontSize,
+            })),
+        })],
+    });
+}
+
+export async function buildZmiWordDocument(pdfBytes, fieldsByPage) {
+    GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+
+    const loadingTask = getDocument({ data: pdfBytes });
+    try {
+        const pdf = await loadingTask.promise;
         const sections = [];
         for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
             const page = await pdf.getPage(pageNumber);
-            const pageSize = page.getViewport({ scale: 1 });
-            const renderScale = 2.5;
-            const viewport = page.getViewport({ scale: renderScale });
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.ceil(viewport.width);
-            canvas.height = Math.ceil(viewport.height);
-            const context = canvas.getContext('2d');
-            if (!context) throw new Error('Unable to prepare a page image for the Word document.');
-
-            await page.render({ canvasContext: context, viewport, background: '#ffffff' }).promise;
-            const imageBlob = await new Promise((resolve, reject) => {
-                canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Unable to encode a PDF page for Word.')), 'image/png');
+            const { width, height } = page.getViewport({ scale: 1 });
+            const landscape = width > height;
+            const background = new ImageRun({
+                type: 'png',
+                data: await renderPage(page),
+                transformation: { width: width * PX_PER_POINT, height: height * PX_PER_POINT },
+                floating: {
+                    zIndex: 1,
+                    horizontalPosition: { relative: 'page', offset: 0 },
+                    verticalPosition: { relative: 'page', offset: 0 },
+                    wrap: { type: 'none' },
+                },
             });
-            const imageData = new Uint8Array(await imageBlob.arrayBuffer());
-            canvas.width = 0;
-            canvas.height = 0;
-
-            const width = Math.round(pageSize.width * PDF_POINTS_TO_DOCX_PIXELS);
-            const height = Math.round(pageSize.height * PDF_POINTS_TO_DOCX_PIXELS);
             sections.push({
                 properties: {
-                    ...(pageNumber > 1 ? { type: SectionType.NEXT_PAGE } : {}),
+                    type: SectionType.NEXT_PAGE,
                     page: {
                         size: {
-                            width: Math.round(pageSize.width * PDF_POINTS_TO_TWIPS),
-                            height: Math.round(pageSize.height * PDF_POINTS_TO_TWIPS),
-                            orientation: pageSize.width > pageSize.height ? 'landscape' : 'portrait',
+                            // docx swaps the supplied dimensions for landscape sections.
+                            width: Math.round((landscape ? height : width) * TWIPS_PER_POINT),
+                            height: Math.round((landscape ? width : height) * TWIPS_PER_POINT),
+                            orientation: landscape ? 'landscape' : 'portrait',
                         },
-                        margin: { top: 0, right: 0, bottom: 0, left: 0 },
+                        margin: { top: 0, right: 0, bottom: 0, left: 0, header: 0, footer: 0 },
                     },
                 },
                 children: [new Paragraph({
-                    alignment: 'center',
-                    spacing: { before: 0, after: 0 },
-                    children: [new ImageRun({
-                        data: imageData,
-                        transformation: { width, height },
-                    })],
+                    spacing: { before: 0, after: 0, line: 20, lineRule: 'exact' },
+                    children: [background, ...fieldsByPage[pageNumber - 1].map(editableField)],
                 })],
             });
-            page.cleanup();
         }
 
         return Packer.toBlob(new Document({ sections }));

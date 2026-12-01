@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
-import { Anchor, Award, Bell, ChevronDown, ClipboardList, FileText, FolderOpen, LayoutDashboard, LogOut, Mail, Menu, Settings, Ship, UserRound, X } from 'lucide-react';
+import { Anchor, Award, BadgeDollarSign, Bell, Briefcase, ChevronDown, ClipboardList, FileText, FolderOpen, LayoutDashboard, LogOut, Mail, Menu, Settings, Ship, UserRound, X } from 'lucide-react';
 
 const PALETTE = {
     navyDeep: '#0A2436',
@@ -33,6 +33,7 @@ export default function AdminTabs({ activeTab, title, children }) {
         applicantMonitoring: activeTab === 'applicant-monitoring' || activeTab.startsWith('applicant-monitoring-'),
         certificates: activeTab === 'certificates' || activeTab.startsWith('certificates-'),
         reports: activeTab === 'reports' || activeTab.startsWith('reports-'),
+        payroll: activeTab === 'payroll' || activeTab.startsWith('payroll-'),
     });
 
     const tabs = [
@@ -52,6 +53,7 @@ export default function AdminTabs({ activeTab, title, children }) {
         { key: 'documents', label: 'Documents', href: route('admin.documents.index'), icon: FolderOpen },
         { key: 'contracts', label: 'Contract', href: route('admin.contracts.index'), icon: FileText },
         { key: 'inquiries', label: 'Inquiries', href: route('admin.inquiries.index'), icon: Mail },
+        { key: 'job-postings', label: 'Post Jobs', href: route('admin.job-postings.index'), icon: Briefcase, adminOnly: true },
         { key: 'ranks', label: 'Ranks', href: route('admin.ranks.index'), icon: Award },
         { key: 'principals', label: 'Principal', href: route('admin.principals.index'), icon: Anchor },
         {
@@ -73,6 +75,16 @@ export default function AdminTabs({ activeTab, title, children }) {
                 { key: 'reports-applicant-monitoring', label: 'Applicant Monitoring', href: route('admin.reports.applicant-monitoring.index') },
                 { key: 'reports-applicant-status', label: 'Applicant Status', href: route('admin.reports.applicant-status.index') },
                 { key: 'reports-inquiries', label: 'Inquiries List', href: route('admin.reports.inquiries.index') },
+            ],
+        },
+        {
+            key: 'payroll',
+            label: 'Payroll',
+            href: route('admin.payroll.index'),
+            icon: BadgeDollarSign,
+            children: [
+                { key: 'payroll-list', label: 'Payroll List', href: route('admin.payroll.index') },
+                { key: 'payroll-create', label: 'Create Payroll Period', href: route('admin.payroll.create') },
             ],
         },
         { key: 'company-settings', label: 'Company Settings', href: route('admin.company-settings.edit'), icon: Settings, adminOnly: true },
@@ -130,7 +142,7 @@ export default function AdminTabs({ activeTab, title, children }) {
                     </label>
                 </div>
 
-                <nav className="flex-1 px-3 mt-2 space-y-1">
+                <nav className="min-h-0 flex-1 overflow-y-auto px-3 mt-2 space-y-1">
                     {tabs.map((tab) => {
                         const Icon = tab.icon;
                         const isActive = activeTab === tab.key || tab.children?.some((child) => child.key === activeTab);

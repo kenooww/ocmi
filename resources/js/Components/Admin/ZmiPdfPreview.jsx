@@ -7,7 +7,7 @@ export default function ZmiPdfPreview({ client }) {
     const { companySettings } = usePage().props;
     const [result, setResult] = useState({ url: null, error: null, warnings: [] });
     const [wordError, setWordError] = useState(null);
-    const [downloadingWord, setDownloadingWord] = useState(false);
+    const [wordMode, setWordMode] = useState(null);
     const [attempt, setAttempt] = useState(0);
     useEffect(() => {
         let cancelled = false;
@@ -18,30 +18,39 @@ export default function ZmiPdfPreview({ client }) {
                 import('@/Utils/zmiPdf'), fetch('/forms/zmi-employment-application-blank.pdf'),
             ]);
             if (!response.ok) throw new Error('Unable to load the ZMI PDF template.');
-            const { bytes, warnings } = await buildZmiPdf(await response.arrayBuffer(), client, companySettings || {});
+            const templateBytes = await response.arrayBuffer();
+            const { bytes, warnings } = await buildZmiPdf(templateBytes, client, companySettings || {});
             if (cancelled) return;
             url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-            setResult({ url, warnings, error: null });
+            setResult({ url, templateBytes, warnings, error: null });
         })().catch((error) => {
             if (!cancelled) setResult({ url: null, warnings: [], error: error.message || 'Unable to prepare the PDF.' });
         });
         return () => { cancelled = true; if (url) URL.revokeObjectURL(url); };
     }, [client, companySettings, attempt]);
     const name = [client.first_name, client.last_name].filter(Boolean).join('-') || 'seafarer';
-    const downloadWord = async () => {
-        if (!result.url || downloadingWord) return;
-        setDownloadingWord(true);
+    const downloadWord = async (mode) => {
+        if (!result.url || wordMode) return;
+        setWordMode(mode);
         setWordError(null);
         let wordUrl;
         try {
-            const response = await fetch(result.url);
-            if (!response.ok) throw new Error('Unable to read the completed ZMI PDF.');
-            const { buildZmiWordDocument } = await import('@/Utils/zmiPdfToWord');
-            const wordBlob = await buildZmiWordDocument(await response.arrayBuffer());
+            let wordBlob;
+            if (mode === 'layout') {
+                const [{ buildZmiPdf }, { buildZmiWordDocument }] = await Promise.all([
+                    import('@/Utils/zmiPdf'),
+                    import('@/Utils/zmiPdfToWord'),
+                ]);
+                const { bytes, fields } = await buildZmiPdf(result.templateBytes, client, companySettings || {}, { forWord: true });
+                wordBlob = await buildZmiWordDocument(bytes, fields);
+            } else {
+                const { buildEditableZmiWord } = await import('@/Utils/zmiEditableWord');
+                wordBlob = await buildEditableZmiWord(client, companySettings || {});
+            }
             wordUrl = URL.createObjectURL(wordBlob);
             const link = document.createElement('a');
             link.href = wordUrl;
-            link.download = `ZMI-Application-${name}.docx`;
+            link.download = `ZMI-Application-${name}${mode === 'layout' ? '-PDF-Layout' : ''}.docx`;
             document.body.appendChild(link);
             link.click();
             link.remove();
@@ -49,7 +58,7 @@ export default function ZmiPdfPreview({ client }) {
             setWordError(error.message || 'Unable to prepare the Word document.');
         } finally {
             if (wordUrl) window.setTimeout(() => URL.revokeObjectURL(wordUrl), 1000);
-            setDownloadingWord(false);
+            setWordMode(null);
         }
     };
     return (
@@ -63,12 +72,20 @@ export default function ZmiPdfPreview({ client }) {
                             <a href={result.url} download={`ZMI-Application-${name}.pdf`} className="rounded bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Download PDF</a>
                             <button
                                 type="button"
-                                onClick={downloadWord}
-                                disabled={downloadingWord}
+                                onClick={() => downloadWord('editable')}
+                                disabled={Boolean(wordMode)}
                                 className="inline-flex items-center gap-2 rounded bg-[#1F6F5C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#175846] disabled:cursor-wait disabled:opacity-70"
                             >
                                 <Download size={16} />
-                                {downloadingWord ? 'Preparing Word…' : 'Download Word'}
+                                {wordMode === 'editable' ? 'Preparing Word…' : 'Download Editable Word'}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => downloadWord('layout')}
+                                disabled={Boolean(wordMode)}
+                                className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-70"
+                            >
+                                {wordMode === 'layout' ? 'Preparing Word…' : 'Word (PDF Layout)'}
                             </button>
                         </>}
                     </div>
