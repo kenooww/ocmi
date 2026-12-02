@@ -1,18 +1,43 @@
 import { useRef, useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { CircleCheck, CircleX, Pencil, Ship } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CircleCheck, CircleX, Pencil, Search, Ship, X } from 'lucide-react';
 import AdminTabs from '@/Components/Admin/AdminTabs';
 import InputError from '@/Components/InputError';
 
 const emptyPosting = { rank_id: '', description: '', available_slots: '' };
 const fieldClass = 'mt-1 block w-full rounded border-slate-300 text-sm focus:border-[#1F6F5C] focus:ring-[#1F6F5C]';
 const actionClass = 'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border shadow-sm transition hover:-translate-y-0.5 hover:shadow disabled:opacity-50';
+const pageButtonClass = 'inline-flex items-center gap-1 rounded border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 enabled:hover:bg-slate-50 disabled:opacity-50';
+const postingsPerPage = 15;
+const postedDate = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeZone: 'Asia/Manila' });
 
 export default function JobPostings({ ranks, jobPostings, statusMessage }) {
     const [editing, setEditing] = useState(null);
+    const [search, setSearch] = useState('');
+    const [page, setPage] = useState(1);
     const rankField = useRef(null);
+    const searchField = useRef(null);
+    const listingHeading = useRef(null);
     const form = useForm(emptyPosting);
     const status = useForm();
+    const term = search.trim().toLowerCase();
+    const matchingPostings = term ? jobPostings.filter(({ rank_name, description }) =>
+        rank_name.toLowerCase().includes(term) || description.toLowerCase().includes(term)) : jobPostings;
+    const total = matchingPostings.length;
+    const pageCount = Math.max(1, Math.ceil(total / postingsPerPage));
+    const currentPage = Math.min(page, pageCount);
+    const start = (currentPage - 1) * postingsPerPage;
+    const visiblePostings = matchingPostings.slice(start, start + postingsPerPage);
+
+    const filterPostings = (value) => {
+        setSearch(value);
+        setPage(1);
+    };
+
+    const goToPage = (nextPage) => {
+        setPage(nextPage);
+        listingHeading.current?.focus();
+    };
 
     const reset = () => {
         setEditing(null);
@@ -34,6 +59,11 @@ export default function JobPostings({ ranks, jobPostings, statusMessage }) {
     const save = (event) => {
         event.preventDefault();
         const options = { preserveScroll: true, onSuccess: reset };
+        form.transform(({ available_slots, ...data }) => {
+            if (!editing) return { ...data, available_slots };
+            if (String(available_slots) === String(editing.available_slots ?? '')) return data;
+            return { ...data, available_slots, previous_available_slots: editing.available_slots };
+        });
         if (editing) {
             form.put(route('admin.job-postings.update', editing.id), options);
         } else {
@@ -55,6 +85,7 @@ export default function JobPostings({ ranks, jobPostings, statusMessage }) {
                         {statusMessage}
                     </p>
                 )}
+                <InputError message={status.errors.is_open} role="alert" />
                 <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
                     <form onSubmit={save} className="w-full min-w-0 space-y-4 rounded border border-slate-200 bg-white p-5 shadow-sm sm:max-w-md sm:justify-self-end xl:col-start-2 xl:row-start-1 xl:max-w-none">
                         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -88,7 +119,7 @@ export default function JobPostings({ ranks, jobPostings, statusMessage }) {
                         </div>
                         <div>
                             <label htmlFor="job-available-slots" className="text-sm font-medium text-slate-700">Available slots</label>
-                            <input id="job-available-slots" type="number" min={1} max={4294967295} step={1} className={`${fieldClass} max-w-48`} value={form.data.available_slots}
+                            <input id="job-available-slots" type="number" min={editing ? 0 : 1} max={4294967295} step={1} className={`${fieldClass} max-w-48`} value={form.data.available_slots}
                                 onChange={(event) => form.setData('available_slots', event.target.value)}
                                 aria-invalid={Boolean(form.errors.available_slots)} aria-describedby={form.errors.available_slots ? 'job-available-slots-error' : undefined} />
                             <InputError id="job-available-slots-error" message={form.errors.available_slots} className="mt-1" />
@@ -103,13 +134,29 @@ export default function JobPostings({ ranks, jobPostings, statusMessage }) {
                         </div>
                     </form>
                     <section className="min-w-0 overflow-hidden rounded border border-slate-200 bg-white shadow-sm xl:col-start-1 xl:row-start-1" aria-labelledby="job-postings-heading">
-                        <h2 id="job-postings-heading" className="border-b border-slate-200 p-5 text-lg font-semibold text-slate-900">Job postings</h2>
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-5">
+                            <h2 id="job-postings-heading" ref={listingHeading} tabIndex={-1} className="text-lg font-semibold text-slate-900">Job postings</h2>
+                            <div role="search" aria-label="Filter job postings" className="relative w-full sm:max-w-xs">
+                                <label htmlFor="job-postings-search" className="sr-only">Search by rank or description</label>
+                                <Search size={17} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                                <input id="job-postings-search" type="search" ref={searchField}
+                                    value={search} onChange={(event) => filterPostings(event.target.value)}
+                                    placeholder="Search by rank or description" aria-controls="job-postings-table"
+                                    className="w-full rounded border-slate-300 py-2.5 pl-10 pr-10 text-sm text-slate-800 shadow-sm focus:border-[#B8863B] focus:ring-[#B8863B] [&::-webkit-search-cancel-button]:hidden" />
+                                {search && <button type="button" aria-label="Clear job search"
+                                    onClick={() => { filterPostings(''); searchField.current?.focus(); }}
+                                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700">
+                                    <X size={16} aria-hidden="true" />
+                                </button>}
+                            </div>
+                        </div>
                         <div className="overflow-x-auto">
-                            <table className="w-full min-w-[640px] table-fixed border-collapse" aria-labelledby="job-postings-heading">
+                            <table id="job-postings-table" className="w-full min-w-[680px] table-fixed border-collapse" aria-labelledby="job-postings-heading">
                                 <colgroup>
-                                    <col className="w-[18%]" />
-                                    <col className="w-[49%]" />
+                                    <col className="w-[22%]" />
+                                    <col className="w-[31%]" />
                                     <col className="w-[13%]" />
+                                    <col className="w-[14%]" />
                                     <col className="w-[9%]" />
                                     <col className="w-[11%]" />
                                 </colgroup>
@@ -117,13 +164,14 @@ export default function JobPostings({ ranks, jobPostings, statusMessage }) {
                                     <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                                         <th scope="col" className="px-2 py-3 leading-tight">Rank</th>
                                         <th scope="col" className="px-2 py-3 leading-tight">Job description</th>
-                                        <th scope="col" className="px-2 py-3 leading-tight">Available slots</th>
+                                        <th scope="col" aria-sort="descending" className="px-2 py-3 leading-tight">Available slots</th>
+                                        <th scope="col" className="px-2 py-3 leading-tight">Date created</th>
                                         <th scope="col" className="px-2 py-3 leading-tight">Status</th>
                                         <th scope="col" className="px-2 py-3 text-right leading-tight">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
-                                    {jobPostings.length ? jobPostings.map((posting) => {
+                                    {visiblePostings.length ? visiblePostings.map((posting) => {
                                         const StatusIcon = posting.is_open ? CircleX : CircleCheck;
                                         const statusAction = posting.is_open ? 'Close job' : 'Reopen job';
 
@@ -134,9 +182,19 @@ export default function JobPostings({ ranks, jobPostings, statusMessage }) {
                                                         <Ship size={12} aria-hidden="true" className="shrink-0" />
                                                         <span className="break-words">{posting.rank_name}</span>
                                                     </span>
+                                                    <p className="mt-1 text-xs text-slate-600">{posting.endorsements_count} endorsed</p>
+                                                    <Link href={route('admin.job-postings.endorsements.index', posting.id)}
+                                                        className="mt-2 inline-flex rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">
+                                                        {posting.is_open ? 'Proceed to endorse' : 'View endorsements'}
+                                                    </Link>
                                                 </th>
                                                 <td className="whitespace-pre-wrap break-words px-2 py-4 leading-snug text-slate-600">{posting.description}</td>
                                                 <td className="px-2 py-4 text-slate-600 tabular-nums">{posting.available_slots ?? 'Not set'}</td>
+                                                <td className="px-2 py-4 text-xs leading-snug text-slate-600">
+                                                    {posting.created_at
+                                                        ? <time dateTime={posting.created_at}>{postedDate.format(new Date(posting.created_at))}</time>
+                                                        : '—'}
+                                                </td>
                                                 <td className="px-2 py-4">
                                                     <span className={`inline-flex rounded px-2 py-1 text-[11px] font-medium leading-tight ${posting.is_open ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
                                                         {posting.is_open ? 'Open' : 'Closed'}
@@ -149,7 +207,7 @@ export default function JobPostings({ ranks, jobPostings, statusMessage }) {
                                                             className={`${actionClass} border-sky-100 bg-sky-50 text-sky-700 hover:border-sky-200 hover:bg-sky-100`}>
                                                             <Pencil size={13} aria-hidden="true" />
                                                         </button>
-                                                        <button type="button" onClick={() => toggle(posting)} disabled={status.processing}
+                                                        <button type="button" onClick={() => toggle(posting)} disabled={status.processing || (!posting.is_open && posting.available_slots === 0)}
                                                             title={statusAction} aria-label={`${statusAction} for ${posting.rank_name}`}
                                                             className={`${actionClass} ${posting.is_open ? 'border-amber-100 bg-amber-50 text-amber-700 hover:border-amber-200 hover:bg-amber-100' : 'border-emerald-100 bg-emerald-50 text-emerald-700 hover:border-emerald-200 hover:bg-emerald-100'}`}>
                                                             <StatusIcon size={13} aria-hidden="true" />
@@ -159,10 +217,30 @@ export default function JobPostings({ ranks, jobPostings, statusMessage }) {
                                             </tr>
                                         );
                                     }) : (
-                                        <tr><td colSpan={5} className="px-5 py-12 text-center text-sm text-slate-500">No jobs posted yet.</td></tr>
+                                        <tr><td colSpan={6} className="px-5 py-12 text-center text-sm text-slate-500">
+                                            {term ? 'No job postings match your search.' : 'No jobs posted yet.'}
+                                        </td></tr>
                                     )}
                                 </tbody>
                             </table>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-3 text-sm text-slate-600">
+                            <p role="status">
+                                {total ? `Showing ${start + 1}–${start + visiblePostings.length} of ${total} ${term ? 'matching ' : ''}job ${total === 1 ? 'posting' : 'postings'}` : '0 job postings'}
+                            </p>
+                            {pageCount > 1 && (
+                                <nav aria-label="Job posting pages" className="flex flex-wrap items-center gap-2">
+                                    <button type="button" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 1}
+                                        aria-controls="job-postings-table" className={pageButtonClass}>
+                                        <ChevronLeft size={16} aria-hidden="true" /> Previous
+                                    </button>
+                                    <span className="tabular-nums">Page {currentPage} of {pageCount}</span>
+                                    <button type="button" onClick={() => goToPage(currentPage + 1)} disabled={currentPage === pageCount}
+                                        aria-controls="job-postings-table" className={pageButtonClass}>
+                                        Next <ChevronRight size={16} aria-hidden="true" />
+                                    </button>
+                                </nav>
+                            )}
                         </div>
                     </section>
                 </div>

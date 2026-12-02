@@ -1,5 +1,6 @@
 <?php 
 use App\Http\Controllers\Admin\AdminController;
+use App\Http\Controllers\Admin\JobEndorsementController;
 use App\Http\Controllers\Admin\JobPostingController;
 use App\Http\Controllers\ClientAuthController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
@@ -71,6 +72,12 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
         Route::post('/job-postings', [JobPostingController::class, 'store'])->name('job-postings.store');
         Route::put('/job-postings/{jobPosting}', [JobPostingController::class, 'update'])->name('job-postings.update');
         Route::patch('/job-postings/{jobPosting}/status', [JobPostingController::class, 'updateStatus'])->name('job-postings.status.update');
+        Route::get('/job-postings/{jobPosting}/endorsements', [JobEndorsementController::class, 'index'])->name('job-postings.endorsements.index');
+        Route::post('/job-postings/{jobPosting}/endorsements', [JobEndorsementController::class, 'store'])->name('job-postings.endorsements.store');
+        Route::patch('/job-postings/{jobPosting}/endorsements/{endorsement}', [JobEndorsementController::class, 'update'])
+            ->scopeBindings()->name('job-postings.endorsements.update');
+        Route::delete('/job-postings/{jobPosting}/endorsements/{endorsement}', [JobEndorsementController::class, 'destroy'])
+            ->scopeBindings()->name('job-postings.endorsements.destroy');
         Route::get('/company-settings', [AdminController::class, 'companySettings'])->name('company-settings.edit');
         Route::put('/company-settings', [AdminController::class, 'updateCompanySettings'])->name('company-settings.update');
         Route::get('/users', [AdminController::class, 'usersIndex'])->name('users.index');
@@ -97,6 +104,7 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::post('/contracts', [\App\Http\Controllers\Admin\SeafarerContractController::class, 'store'])->name('contracts.store');
     Route::get('/contracts/{contract}/edit', [\App\Http\Controllers\Admin\SeafarerContractController::class, 'edit'])->name('contracts.edit');
     Route::put('/contracts/{contract}', [\App\Http\Controllers\Admin\SeafarerContractController::class, 'update'])->name('contracts.update');
+    Route::patch('/contracts/{contract}/status', [\App\Http\Controllers\Admin\SeafarerContractController::class, 'updateStatus'])->name('contracts.status.update');
     Route::delete('/contracts/{contract}', [\App\Http\Controllers\Admin\SeafarerContractController::class, 'destroy'])->name('contracts.destroy');
     Route::get('/contracts/{contract}/print', [\App\Http\Controllers\Admin\SeafarerContractController::class, 'print'])->name('contracts.print');
 

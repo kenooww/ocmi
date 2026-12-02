@@ -90,6 +90,24 @@ class JobPostingsTest extends TestCase
         $this->assertNull(JobPosting::sole()->available_slots);
     }
 
+    public function test_admin_listing_shows_creation_dates_and_sorts_by_available_slots_descending(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+
+        $jobs = collect([2, 5, 0, 5, null])->map(fn ($slots) => JobPosting::create([
+            'rank_name' => 'Chief Officer', 'description' => 'Opening.', 'available_slots' => $slots,
+        ]));
+
+        $this->get(route('admin.job-postings.index'))->assertInertia(fn (Assert $page) => $page
+            ->has('jobPostings', 5)
+            ->where('jobPostings.0.id', $jobs[3]->id)
+            ->where('jobPostings.0.created_at', $jobs[3]->created_at->toISOString())
+            ->where('jobPostings.1.id', $jobs[1]->id)
+            ->where('jobPostings.2.id', $jobs[0]->id)
+            ->where('jobPostings.3.id', $jobs[2]->id)
+            ->where('jobPostings.4.id', $jobs[4]->id));
+    }
+
     public function test_posting_requires_an_admin_and_an_existing_rank(): void
     {
         $list = route('admin.job-postings.index');

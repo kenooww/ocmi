@@ -51,6 +51,7 @@ class SeafarerContractController extends Controller
 
         return Inertia::render('Admin/Contracts/Index', [
             'contracts' => $contracts,
+            'statusMessage' => $request->session()->get('success'),
             'filters' => [
                 'search' => $search,
                 'contract_status' => $contractStatus,
@@ -113,6 +114,25 @@ class SeafarerContractController extends Controller
         return redirect()->route('admin.contracts.edit', $contract)->with('success', 'Contract updated successfully.');
     }
 
+    public function updateStatus(Request $request, SeafarerContract $contract)
+    {
+        if ($contract->contract_date) {
+            $request->merge(['contract_date' => $contract->contract_date->toDateString()]);
+        }
+
+        $data = $request->validate($this->contractLifecycleRules(requireStatus: true));
+
+        $contract->contract_status = $data['contract_status'];
+        if ($data['contract_status'] === 'End Contract') {
+            $contract->contract_date ??= $data['contract_date'];
+            $contract->end_contract_date = $data['end_contract_date'];
+        }
+        $contract->updated_by = Auth::id();
+        $contract->save();
+
+        return back()->with('success', 'Contract status updated successfully.');
+    }
+
     public function destroy(SeafarerContract $contract)
     {
         $contract->delete();
@@ -124,6 +144,15 @@ class SeafarerContractController extends Controller
         return Inertia::render('Admin/Contracts/Print', [
             'contract' => $contract->load('client:id,name,first_name,middle_name,last_name'),
         ]);
+    }
+
+    private function contractLifecycleRules(bool $requireStatus = false): array
+    {
+        return [
+            'contract_date' => ['required_if:contract_status,End Contract', 'nullable', 'date'],
+            'contract_status' => [$requireStatus ? 'required' : 'nullable', 'in:Onboard,Extend,End Contract'],
+            'end_contract_date' => ['required_if:contract_status,End Contract', 'nullable', 'date'],
+        ];
     }
 
     private function validatedData(Request $request): array
@@ -161,9 +190,7 @@ class SeafarerContractController extends Controller
             'coverage_of_cba' => ['nullable', 'string', 'max:255'],
             'leave_pay' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
             'collective_bargaining_agreement' => ['nullable', 'string', 'max:255'],
-            'contract_date' => ['required_if:contract_status,End Contract', 'nullable', 'date'],
-            'contract_status' => ['nullable', 'in:Onboard,Extend,End Contract'],
-            'end_contract_date' => ['required_if:contract_status,End Contract', 'nullable', 'date'],
+            ...$this->contractLifecycleRules(),
             'contract_place' => ['nullable', 'string', 'max:255'],
             'seafarer_signature_name' => ['nullable', 'string', 'max:255'],
             'employer_name' => ['nullable', 'string', 'max:255'],

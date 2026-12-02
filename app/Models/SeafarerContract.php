@@ -31,8 +31,8 @@ class SeafarerContract extends Model
 
     protected $casts = [
         'date_of_birth' => 'date',
-        'contract_date' => 'date',
-        'end_contract_date' => 'date',
+        'contract_date' => 'date:Y-m-d',
+        'end_contract_date' => 'date:Y-m-d',
         'approved_date' => 'date',
         'allotment_date' => 'date',
     ];

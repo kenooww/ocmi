@@ -7,6 +7,7 @@ use App\Models\JobPosting;
 use App\Models\Rank;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -17,8 +18,12 @@ class JobPostingController extends Controller
     {
         return Inertia::render('Admin/JobPostings', [
             'ranks' => Rank::query()->orderBy('rank_name')->get(['id', 'rank_name']),
-            'jobPostings' => JobPosting::query()->latest('id')
-                ->get(['id', 'rank_id', 'rank_name', 'description', 'available_slots', 'is_open']),
+            'jobPostings' => JobPosting::query()
+                ->select(['id', 'rank_id', 'rank_name', 'description', 'available_slots', 'is_open', 'created_at'])
+                ->withCount(['endorsements' => fn ($query) => $query->whereNotNull('endorsed_at')])
+                ->orderByRaw('CASE WHEN available_slots IS NULL THEN 1 ELSE 0 END')
+                ->orderByDesc('available_slots')
+                ->latest('id')->get(),
             'statusMessage' => $request->session()->get('success'),
         ]);
     }
@@ -32,24 +37,52 @@ class JobPostingController extends Controller
 
     public function update(Request $request, JobPosting $jobPosting): RedirectResponse
     {
-        $jobPosting->update($this->postingData($request));
+        $data = $this->postingData($request, minimumSlots: 0);
+        $expected = $request->validate(['previous_available_slots' => ['nullable', 'integer', 'min:0', 'max:'.JobPosting::MAX_AVAILABLE_SLOTS]]);
+
+        DB::transaction(function () use ($jobPosting, $data, $expected) {
+            $posting = JobPosting::query()->lockForUpdate()->findOrFail($jobPosting->id);
+
+            if (array_key_exists('available_slots', $data) && array_key_exists('previous_available_slots', $expected)
+                && (string) $expected['previous_available_slots'] !== (string) $posting->available_slots) {
+                throw ValidationException::withMessages([
+                    'available_slots' => 'The slot count changed. Reload the posting before changing the count.',
+                ]);
+            }
+
+            if (isset($data['available_slots']) && (int) $data['available_slots'] === 0) {
+                $data['is_open'] = false;
+            }
+
+            $posting->update($data);
+        }, 3);
 
         return back()->with('success', 'Job posting updated.');
     }
 
     public function updateStatus(Request $request, JobPosting $jobPosting): RedirectResponse
     {
-        $jobPosting->update($request->validate(['is_open' => ['required', 'boolean']]));
+        $open = $request->boolean('is_open');
+        $request->validate(['is_open' => ['required', 'boolean']]);
 
-        return back()->with('success', $jobPosting->is_open ? 'Job reopened on the homepage.' : 'Job closed.');
+        DB::transaction(function () use ($jobPosting, $open) {
+            $posting = JobPosting::query()->lockForUpdate()->findOrFail($jobPosting->id);
+            if ($open && $posting->available_slots === 0) {
+                throw ValidationException::withMessages(['is_open' => 'Add available slots before reopening this job.']);
+            }
+
+            $posting->update(['is_open' => $open]);
+        }, 3);
+
+        return back()->with('success', $open ? 'Job reopened on the homepage.' : 'Job closed.');
     }
 
-    private function postingData(Request $request): array
+    private function postingData(Request $request, int $minimumSlots = 1): array
     {
         $data = $request->validate([
             'rank_id' => ['required', 'integer'],
             'description' => ['required', 'string', 'max:5000'],
-            'available_slots' => ['nullable', 'integer', 'min:1', 'max:4294967295'],
+            'available_slots' => ['nullable', 'integer', "min:{$minimumSlots}", 'max:'.JobPosting::MAX_AVAILABLE_SLOTS],
         ]);
 
         $rank = Rank::find($data['rank_id']);
