@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\JobPosting;
+use App\Models\Principal;
 use App\Models\Rank;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -71,6 +72,31 @@ class JobPostingsTest extends TestCase
         $otherRank->delete();
         $this->assertNull($posting->fresh()->rank_id);
         $this->get('/')->assertInertia(fn (Assert $page) => $page->where('jobPostings.data.0.rank_name', 'Second Officer'));
+    }
+
+    public function test_admin_can_assign_and_clear_a_catalog_principal_on_a_posting(): void
+    {
+        $rank = Rank::create(['rank_name' => 'Chief Officer']);
+        $principal = Principal::create(['principal_name' => 'Ocean Fleet']);
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $payload = ['rank_id' => $rank->id, 'description' => 'An open position.'];
+        $store = route('admin.job-postings.store');
+
+        $this->post($store, [...$payload, 'principal_id' => $principal->id + 1])
+            ->assertSessionHasErrors('principal_id');
+        $this->post($store, [...$payload, 'principal_id' => (string) $principal->id])
+            ->assertSessionHasNoErrors();
+
+        $posting = JobPosting::sole();
+        $this->assertSame($principal->id, $posting->principal_id);
+        $this->get(route('admin.job-postings.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('principals.0.id', $principal->id)
+            ->where('jobPostings.0.principal_id', $principal->id)
+            ->where('jobPostings.0.principal.principal_name', $principal->principal_name));
+
+        $this->put(route('admin.job-postings.update', $posting), [...$payload, 'principal_id' => ''])
+            ->assertSessionHasNoErrors();
+        $this->assertNull($posting->fresh()->principal_id);
     }
 
     public function test_available_slots_accepts_only_positive_whole_numbers_when_supplied(): void

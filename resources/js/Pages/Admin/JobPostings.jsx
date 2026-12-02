@@ -4,14 +4,14 @@ import { ChevronLeft, ChevronRight, CircleCheck, CircleX, Pencil, Search, Ship, 
 import AdminTabs from '@/Components/Admin/AdminTabs';
 import InputError from '@/Components/InputError';
 
-const emptyPosting = { rank_id: '', description: '', available_slots: '' };
+const emptyPosting = { rank_id: '', principal_id: '', description: '', available_slots: '' };
 const fieldClass = 'mt-1 block w-full rounded border-slate-300 text-sm focus:border-[#1F6F5C] focus:ring-[#1F6F5C]';
 const actionClass = 'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border shadow-sm transition hover:-translate-y-0.5 hover:shadow disabled:opacity-50';
 const pageButtonClass = 'inline-flex items-center gap-1 rounded border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 enabled:hover:bg-slate-50 disabled:opacity-50';
 const postingsPerPage = 15;
 const postedDate = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeZone: 'Asia/Manila' });
 
-export default function JobPostings({ ranks, jobPostings, statusMessage }) {
+export default function JobPostings({ ranks, principals, jobPostings, statusMessage }) {
     const [editing, setEditing] = useState(null);
     const [search, setSearch] = useState('');
     const [page, setPage] = useState(1);
@@ -49,6 +49,7 @@ export default function JobPostings({ ranks, jobPostings, statusMessage }) {
         setEditing(posting);
         form.setData({
             rank_id: String(posting.rank_id ?? ''),
+            principal_id: String(posting.principal_id ?? ''),
             description: posting.description,
             available_slots: posting.available_slots ?? '',
         });
@@ -111,6 +112,16 @@ export default function JobPostings({ ranks, jobPostings, statusMessage }) {
                             </p>}
                         </div>
                         <div>
+                            <label htmlFor="job-principal" className="text-sm font-medium text-slate-700">Principal</label>
+                            <select id="job-principal" className={fieldClass} value={form.data.principal_id}
+                                onChange={(event) => form.setData('principal_id', event.target.value)}
+                                aria-invalid={Boolean(form.errors.principal_id)} aria-describedby={form.errors.principal_id ? 'job-principal-error' : undefined}>
+                                <option value="">Select a principal (optional)</option>
+                                {principals.map((principal) => <option key={principal.id} value={principal.id}>{principal.principal_name}</option>)}
+                            </select>
+                            <InputError id="job-principal-error" message={form.errors.principal_id} className="mt-1" />
+                        </div>
+                        <div>
                             <label htmlFor="job-description" className="text-sm font-medium text-slate-700">Job description</label>
                             <textarea id="job-description" className={fieldClass} rows={5} maxLength={5000} value={form.data.description}
                                 onChange={(event) => form.setData('description', event.target.value)} required
@@ -151,18 +162,20 @@ export default function JobPostings({ ranks, jobPostings, statusMessage }) {
                             </div>
                         </div>
                         <div className="overflow-x-auto">
-                            <table id="job-postings-table" className="w-full min-w-[680px] table-fixed border-collapse" aria-labelledby="job-postings-heading">
+                            <table id="job-postings-table" className="w-full min-w-[760px] table-fixed border-collapse" aria-labelledby="job-postings-heading">
                                 <colgroup>
+                                    <col className="w-[19%]" />
+                                    <col className="w-[16%]" />
                                     <col className="w-[22%]" />
-                                    <col className="w-[31%]" />
-                                    <col className="w-[13%]" />
-                                    <col className="w-[14%]" />
+                                    <col className="w-[12%]" />
+                                    <col className="w-[12%]" />
                                     <col className="w-[9%]" />
-                                    <col className="w-[11%]" />
+                                    <col className="w-[10%]" />
                                 </colgroup>
                                 <thead>
                                     <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                                         <th scope="col" className="px-2 py-3 leading-tight">Rank</th>
+                                        <th scope="col" className="px-2 py-3 leading-tight">Principal</th>
                                         <th scope="col" className="px-2 py-3 leading-tight">Job description</th>
                                         <th scope="col" aria-sort="descending" className="px-2 py-3 leading-tight">Available slots</th>
                                         <th scope="col" className="px-2 py-3 leading-tight">Date created</th>
@@ -188,6 +201,7 @@ export default function JobPostings({ ranks, jobPostings, statusMessage }) {
                                                         {posting.is_open ? 'Proceed to endorse' : 'View endorsements'}
                                                     </Link>
                                                 </th>
+                                                <td className="break-words px-2 py-4 leading-snug text-slate-600">{posting.principal?.principal_name ?? 'Not set'}</td>
                                                 <td className="whitespace-pre-wrap break-words px-2 py-4 leading-snug text-slate-600">{posting.description}</td>
                                                 <td className="px-2 py-4 text-slate-600 tabular-nums">{posting.available_slots ?? 'Not set'}</td>
                                                 <td className="px-2 py-4 text-xs leading-snug text-slate-600">
@@ -217,7 +231,7 @@ export default function JobPostings({ ranks, jobPostings, statusMessage }) {
                                             </tr>
                                         );
                                     }) : (
-                                        <tr><td colSpan={6} className="px-5 py-12 text-center text-sm text-slate-500">
+                                        <tr><td colSpan={7} className="px-5 py-12 text-center text-sm text-slate-500">
                                             {term ? 'No job postings match your search.' : 'No jobs posted yet.'}
                                         </td></tr>
                                     )}

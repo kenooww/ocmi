@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\JobPosting;
+use App\Models\Principal;
 use App\Models\Rank;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,8 +19,10 @@ class JobPostingController extends Controller
     {
         return Inertia::render('Admin/JobPostings', [
             'ranks' => Rank::query()->orderBy('rank_name')->get(['id', 'rank_name']),
+            'principals' => Principal::query()->orderBy('principal_name')->get(['id', 'principal_name']),
             'jobPostings' => JobPosting::query()
-                ->select(['id', 'rank_id', 'rank_name', 'description', 'available_slots', 'is_open', 'created_at'])
+                ->select(['id', 'rank_id', 'rank_name', 'principal_id', 'description', 'available_slots', 'is_open', 'created_at'])
+                ->with('principal:id,principal_name')
                 ->withCount(['endorsements' => fn ($query) => $query->whereNotNull('endorsed_at')])
                 ->orderByRaw('CASE WHEN available_slots IS NULL THEN 1 ELSE 0 END')
                 ->orderByDesc('available_slots')
@@ -81,6 +84,7 @@ class JobPostingController extends Controller
     {
         $data = $request->validate([
             'rank_id' => ['required', 'integer'],
+            'principal_id' => ['nullable', 'integer', 'exists:principals,id'],
             'description' => ['required', 'string', 'max:5000'],
             'available_slots' => ['nullable', 'integer', "min:{$minimumSlots}", 'max:'.JobPosting::MAX_AVAILABLE_SLOTS],
         ]);
