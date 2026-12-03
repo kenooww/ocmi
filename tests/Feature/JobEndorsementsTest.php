@@ -55,6 +55,7 @@ class JobEndorsementsTest extends TestCase
             ->where('endorsements.0.endorsed_at', null));
 
         $confirm = route('admin.job-postings.endorsements.update', [$posting, $entry]);
+        $this->from($page)->patch($confirm)->assertSessionHasErrors('principal_id');
         $this->from($page)->patch($confirm, ['principal_id' => 999])->assertSessionHasErrors('principal_id');
         $this->from($page)->patch($confirm, ['principal_id' => $principal->id, 'endorsement_date' => '2026-02-30'])
             ->assertSessionHasErrors('endorsement_date');
@@ -74,6 +75,39 @@ class JobEndorsementsTest extends TestCase
         $principal->delete();
         $this->assertNull($entry->fresh()->principal_id);
         $this->assertSame('Ocean Fleet', $entry->fresh()->principal_name);
+    }
+
+    public function test_endorsements_use_the_job_postings_assigned_principal(): void
+    {
+        $principal = Principal::create(['principal_name' => 'Ocean Fleet']);
+        $otherPrincipal = Principal::create(['principal_name' => 'Other Fleet']);
+        $posting = JobPosting::create([
+            'rank_name' => 'Chief Officer',
+            'principal_id' => $principal->id,
+            'description' => 'Job opening.',
+            'available_slots' => 2,
+        ]);
+        $first = $this->seafarer('Ana Approved', $posting->rank_name, 'APPROVED');
+        $second = $this->seafarer('Ben Approved', $posting->rank_name, 'APPROVED');
+        $page = route('admin.job-postings.endorsements.index', $posting);
+        $store = route('admin.job-postings.endorsements.store', $posting);
+
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->get($page)
+            ->assertInertia(fn (Assert $props) => $props
+                ->where('posting.principal.id', $principal->id)
+                ->where('posting.principal.principal_name', $principal->principal_name));
+
+        foreach ([[$first, []], [$second, ['principal_id' => $otherPrincipal->id]]] as [$client, $payload]) {
+            $this->from($page)->post($store, ['client_id' => $client->id])->assertSessionHasNoErrors();
+            $entry = $posting->endorsements()->where('client_id', $client->id)->sole();
+            $confirm = route('admin.job-postings.endorsements.update', [$posting, $entry]);
+
+            $this->from($page)->patch($confirm, $payload)->assertSessionHasNoErrors();
+            $entry->refresh();
+            $this->assertNotNull($entry->endorsed_at);
+            $this->assertSame($principal->id, $entry->principal_id);
+            $this->assertSame($principal->principal_name, $entry->principal_name);
+        }
     }
 
     public function test_endorsements_are_counted_per_posting_and_the_last_slot_closes_it(): void
@@ -148,12 +182,12 @@ class JobEndorsementsTest extends TestCase
         $this->assertTrue($posting->fresh()->is_open);
     }
 
-    public function test_removing_a_confirmed_endorsement_restores_a_slot_and_preserves_the_posting_status(): void
+    public function test_staff_can_confirm_and_remove_endorsements_with_slot_tracking(): void
     {
         $posting = JobPosting::create(['rank_name' => 'Chief Officer', 'description' => 'Job opening.', 'available_slots' => 1]);
         $client = $this->seafarer('Ana Approved', 'Chief Officer', 'APPROVED');
         $principal = Principal::create(['principal_name' => 'Ocean Fleet']);
-        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $this->actingAs(User::factory()->create(['role' => 'staff']));
         $page = route('admin.job-postings.endorsements.index', $posting);
 
         $this->from($page)->post(route('admin.job-postings.endorsements.store', $posting), ['client_id' => $client->id])
@@ -178,7 +212,7 @@ class JobEndorsementsTest extends TestCase
             ->has('eligibleSeafarers', 1)->where('eligibleSeafarers.0.id', $client->id));
     }
 
-    public function test_endorsements_require_admin_access_and_a_slot_count(): void
+    public function test_endorsements_require_a_signed_in_user_and_a_slot_count(): void
     {
         $posting = JobPosting::create(['rank_name' => 'Chief Officer', 'description' => 'Job opening.']);
         $client = $this->seafarer('Ana Approved', 'Chief Officer', 'APPROVED');
@@ -186,10 +220,9 @@ class JobEndorsementsTest extends TestCase
         $store = route('admin.job-postings.endorsements.store', $posting);
 
         $this->get($page)->assertRedirect(route('admin.login'));
-        $this->actingAs(User::factory()->create(['role' => 'staff']))->get($page)->assertForbidden();
-        $this->post($store, ['client_id' => $client->id])->assertForbidden();
-        $this->actingAs(User::factory()->create(['role' => 'admin']))
-            ->from($page)->post($store, ['client_id' => $client->id])->assertSessionHasErrors('client_id');
+        $this->post($store, ['client_id' => $client->id])->assertRedirect(route('admin.login'));
+        $this->actingAs(User::factory()->create(['role' => 'staff']))->get($page)->assertOk();
+        $this->from($page)->post($store, ['client_id' => $client->id])->assertSessionHasErrors('client_id');
         $this->assertDatabaseCount('job_endorsements', 0);
     }
 

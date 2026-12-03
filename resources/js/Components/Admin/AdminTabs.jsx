@@ -53,7 +53,7 @@ export default function AdminTabs({ activeTab, title, children }) {
         { key: 'documents', label: 'Documents', href: route('admin.documents.index'), icon: FolderOpen },
         { key: 'contracts', label: 'Contract', href: route('admin.contracts.index'), icon: FileText },
         { key: 'inquiries', label: 'Inquiries', href: route('admin.inquiries.index'), icon: Mail },
-        { key: 'job-postings', label: 'Post Jobs', href: route('admin.job-postings.index'), icon: Briefcase, adminOnly: true },
+        { key: 'job-postings', label: 'Post Jobs', href: route('admin.job-postings.index'), icon: Briefcase },
         { key: 'ranks', label: 'Ranks', href: route('admin.ranks.index'), icon: Award },
         { key: 'principals', label: 'Principal', href: route('admin.principals.index'), icon: Anchor },
         {

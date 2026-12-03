@@ -21,8 +21,10 @@ class JobEndorsementController extends Controller
 
     public function index(Request $request, JobPosting $jobPosting): Response
     {
+        $jobPosting->load('principal:id,principal_name');
+
         return Inertia::render('Admin/JobEndorsements', [
-            'posting' => $jobPosting->only(['id', 'rank_name', 'description', 'is_open', 'available_slots']),
+            'posting' => $jobPosting->only(['id', 'rank_name', 'description', 'is_open', 'available_slots', 'principal']),
             'eligibleSeafarers' => $this->eligibleSeafarers($jobPosting)
                 ->whereNotIn('id', $jobPosting->endorsements()->whereNotNull('client_id')->select('client_id')->getQuery())
                 ->orderBy('name')
@@ -67,7 +69,7 @@ class JobEndorsementController extends Controller
     public function update(Request $request, JobPosting $jobPosting, JobEndorsement $endorsement): RedirectResponse
     {
         $data = $request->validate([
-            'principal_id' => ['required', 'integer'],
+            'principal_id' => ['nullable', 'integer'],
             'endorsement_date' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
@@ -81,7 +83,8 @@ class JobEndorsementController extends Controller
 
             $this->ensureSlotsAvailable($posting, 'endorsement');
             $client = $this->findEligibleSeafarer($posting, $entry->client_id, 'endorsement');
-            $principal = Principal::query()->lockForUpdate()->find($data['principal_id']);
+            $principalId = $posting->principal_id ?? $data['principal_id'] ?? null;
+            $principal = Principal::query()->lockForUpdate()->find($principalId);
 
             if (! $principal) {
                 throw ValidationException::withMessages(['principal_id' => 'Select a principal from the available principal records.']);

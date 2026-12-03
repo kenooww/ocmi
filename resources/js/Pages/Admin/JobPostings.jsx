@@ -177,8 +177,8 @@ export default function JobPostings({ ranks, principals, jobPostings, statusMess
                                         <th scope="col" className="px-2 py-3 leading-tight">Rank</th>
                                         <th scope="col" className="px-2 py-3 leading-tight">Principal</th>
                                         <th scope="col" className="px-2 py-3 leading-tight">Job description</th>
-                                        <th scope="col" aria-sort="descending" className="px-2 py-3 leading-tight">Available slots</th>
-                                        <th scope="col" className="px-2 py-3 leading-tight">Date created</th>
+                                        <th scope="col" className="px-2 py-3 leading-tight">Available slots</th>
+                                        <th scope="col" aria-sort="descending" className="px-2 py-3 leading-tight">Date created</th>
                                         <th scope="col" className="px-2 py-3 leading-tight">Status</th>
                                         <th scope="col" className="px-2 py-3 text-right leading-tight">Actions</th>
                                     </tr>

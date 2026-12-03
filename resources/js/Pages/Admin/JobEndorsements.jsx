@@ -15,9 +15,11 @@ function EndorsementRow({ endorsement, posting, principals, canEndorse, defaultD
     const pending = !endorsement.endorsed_at;
     const recordedDate = endorsement.endorsement_date ?? endorsement.endorsed_at;
     const parameters = [posting.id, endorsement.id];
+    const principal = posting.principal;
 
     const confirm = (event) => {
         event.preventDefault();
+        form.transform(({ principal_id, ...data }) => principal ? data : { ...data, principal_id });
         form.patch(route('admin.job-postings.endorsements.update', parameters), { preserveScroll: true });
     };
 
@@ -34,15 +36,19 @@ function EndorsementRow({ endorsement, posting, principals, canEndorse, defaultD
             <td className="px-3 py-4">
                 {pending ? (
                     <form id={formId} onSubmit={confirm}>
-                        <label htmlFor={`${formId}-principal`} className="sr-only">Principal for {endorsement.seafarer_name}</label>
-                        <select id={`${formId}-principal`} required value={form.data.principal_id}
-                            onChange={(event) => form.setData('principal_id', event.target.value)}
-                            disabled={!canEndorse || form.processing || principals.length === 0}
-                            className={`${fieldClass} disabled:bg-slate-100`}
-                            aria-invalid={Boolean(form.errors.principal_id)} aria-describedby={form.errors.principal_id ? errorId : undefined}>
-                            <option value="">Select a principal</option>
-                            {principals.map((principal) => <option key={principal.id} value={principal.id}>{principal.principal_name}</option>)}
-                        </select>
+                        {principal ? <span className="break-words">{principal.principal_name}</span> : (
+                            <>
+                                <label htmlFor={`${formId}-principal`} className="sr-only">Principal for {endorsement.seafarer_name}</label>
+                                <select id={`${formId}-principal`} required value={form.data.principal_id}
+                                    onChange={(event) => form.setData('principal_id', event.target.value)}
+                                    disabled={!canEndorse || form.processing || principals.length === 0}
+                                    className={`${fieldClass} disabled:bg-slate-100`}
+                                    aria-invalid={Boolean(form.errors.principal_id)} aria-describedby={form.errors.principal_id ? errorId : undefined}>
+                                    <option value="">Select a principal</option>
+                                    {principals.map((option) => <option key={option.id} value={option.id}>{option.principal_name}</option>)}
+                                </select>
+                            </>
+                        )}
                         <InputError id={errorId} message={form.errors.principal_id} className="mt-1" role="alert" />
                     </form>
                 ) : <span className="break-words">{endorsement.principal_name ?? 'Not recorded'}</span>}
@@ -70,7 +76,7 @@ function EndorsementRow({ endorsement, posting, principals, canEndorse, defaultD
             <td className="px-3 py-4">
                 <div className="flex flex-wrap items-center gap-2">
                     {pending && (
-                        <button form={formId} type="submit" disabled={!canEndorse || !form.data.principal_id || !form.data.endorsement_date || form.processing}
+                        <button form={formId} type="submit" disabled={!canEndorse || !(principal || form.data.principal_id) || !form.data.endorsement_date || form.processing}
                             className="rounded bg-[#1F6F5C] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#175747] disabled:opacity-50">
                             Endorse
                         </button>
@@ -114,10 +120,13 @@ export default function JobEndorsements({ posting, eligibleSeafarers, principals
     return (
         <AdminTabs activeTab="job-postings" title="Job Endorsements">
             <Head title={`Job Endorsements | ${posting.rank_name}`} />
-            <div className="mx-auto max-w-6xl space-y-5">
-                <Link href={route('admin.job-postings.index')} className="inline-flex items-center gap-2 text-sm font-medium text-[#1F6F5C] hover:underline">
+            <div className="grid min-w-0 grid-cols-1 gap-5">
+                <Link href={route('admin.job-postings.index')} className="inline-flex items-center gap-2 justify-self-start text-sm font-medium text-[#1F6F5C] hover:underline">
                     <ArrowLeft size={16} aria-hidden="true" /> Back to job postings
                 </Link>
+                {statusMessage && (
+                    <p role="status" className="rounded border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{statusMessage}</p>
+                )}
                 <section className="rounded border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="endorsement-job-title">
                     <div className="flex flex-wrap items-center gap-3">
                         <h2 id="endorsement-job-title" className="break-words text-xl font-semibold text-slate-900">{posting.rank_name}</h2>
@@ -131,9 +140,6 @@ export default function JobEndorsements({ posting, eligibleSeafarers, principals
                         <div><dt className="text-slate-600">Endorsed seafarers</dt><dd className="font-semibold text-slate-900">{confirmedCount}</dd></div>
                     </dl>
                 </section>
-                {statusMessage && (
-                    <p role="status" className="rounded border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{statusMessage}</p>
-                )}
                 <section className="rounded border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="endorse-seafarer-title">
                     <h2 id="endorse-seafarer-title" className="text-lg font-semibold text-slate-900">Add a seafarer</h2>
                     <p className="mt-1 text-sm text-slate-600">Only approved applicants who applied for {posting.rank_name} are eligible.</p>
@@ -145,8 +151,8 @@ export default function JobEndorsements({ posting, eligibleSeafarers, principals
                     ) : eligibleSeafarers.length === 0 ? (
                         <p className="mt-3 text-sm text-slate-600">No eligible seafarers are available for this posting.</p>
                     ) : (
-                        <form onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-3">
-                            <div className="w-full sm:max-w-md">
+                        <form onSubmit={submit} className="mt-4 flex flex-col items-end gap-3">
+                            <div className="relative w-full min-w-0">
                                 <label htmlFor="endorsement-client" className="text-sm font-medium text-slate-700">Approved seafarer</label>
                                 <Combobox value={selected?.id ?? null} disabled={form.processing} immediate
                                     onChange={(id) => { form.setData('client_id', id ?? ''); setSearch(''); }}
@@ -166,7 +172,7 @@ export default function JobEndorsements({ posting, eligibleSeafarers, principals
                                             <ChevronDown size={18} aria-hidden="true" />
                                         </ComboboxButton>
                                         <ComboboxOptions modal={false}
-                                            className="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto rounded border border-slate-200 bg-white py-1 shadow-lg outline-none">
+                                        className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded border border-slate-200 bg-white py-1 shadow-lg outline-none">
                                             {candidates.length ? candidates.map((client) => (
                                                 <ComboboxOption key={client.id} value={client.id}
                                                     className="group flex cursor-default items-center justify-between gap-3 px-3 py-2 text-sm text-slate-900 data-[focus]:bg-emerald-50">
@@ -190,7 +196,7 @@ export default function JobEndorsements({ posting, eligibleSeafarers, principals
                         </form>
                     )}
                 </section>
-                <section className="overflow-hidden rounded border border-slate-200 bg-white shadow-sm" aria-labelledby="endorsement-history-title">
+                <section className="min-w-0 overflow-hidden rounded border border-slate-200 bg-white shadow-sm" aria-labelledby="endorsement-history-title">
                     <div className="border-b border-slate-200 p-5">
                         <h2 id="endorsement-history-title" className="text-lg font-semibold text-slate-900">Endorsement table</h2>
                         {canEndorse && principals.length === 0 && <p className="mt-1 text-sm text-slate-600">

@@ -14,14 +14,14 @@ class JobPostingsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_can_publish_edit_close_and_reopen_rank_based_jobs(): void
+    public function test_staff_can_publish_edit_close_and_reopen_rank_based_jobs(): void
     {
         $rank = Rank::create(['rank_name' => 'Chief Officer']);
         $otherRank = Rank::create(['rank_name' => 'Second Officer']);
-        $admin = User::factory()->create(['role' => 'admin']);
+        $staff = User::factory()->create(['role' => 'staff']);
         $list = route('admin.job-postings.index');
 
-        $this->actingAs($admin)->get($list)->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($staff)->get($list)->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('Admin/JobPostings')
             ->where('ranks.0.id', $rank->id)
             ->where('ranks.1.id', $otherRank->id));
@@ -116,32 +116,38 @@ class JobPostingsTest extends TestCase
         $this->assertNull(JobPosting::sole()->available_slots);
     }
 
-    public function test_admin_listing_shows_creation_dates_and_sorts_by_available_slots_descending(): void
+    public function test_admin_listing_sorts_by_creation_date_descending(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']));
 
-        $jobs = collect([2, 5, 0, 5, null])->map(fn ($slots) => JobPosting::create([
-            'rank_name' => 'Chief Officer', 'description' => 'Opening.', 'available_slots' => $slots,
+        $jobs = collect([
+            [2, '2026-12-02 08:00:00'],
+            [5, '2026-12-01 18:00:00'],
+            [null, '2026-12-02 14:00:00'],
+            [1, '2026-12-02 08:00:00'],
+        ])->mapSpread(fn ($slots, $createdAt) => JobPosting::query()->forceCreate([
+            'rank_name' => 'Chief Officer',
+            'description' => 'Opening.',
+            'available_slots' => $slots,
+            'created_at' => $createdAt,
         ]));
 
         $this->get(route('admin.job-postings.index'))->assertInertia(fn (Assert $page) => $page
-            ->has('jobPostings', 5)
-            ->where('jobPostings.0.id', $jobs[3]->id)
-            ->where('jobPostings.0.created_at', $jobs[3]->created_at->toISOString())
-            ->where('jobPostings.1.id', $jobs[1]->id)
+            ->has('jobPostings', 4)
+            ->where('jobPostings.0.id', $jobs[2]->id)
+            ->where('jobPostings.0.created_at', $jobs[2]->created_at->toISOString())
+            ->where('jobPostings.1.id', $jobs[3]->id)
             ->where('jobPostings.2.id', $jobs[0]->id)
-            ->where('jobPostings.3.id', $jobs[2]->id)
-            ->where('jobPostings.4.id', $jobs[4]->id));
+            ->where('jobPostings.3.id', $jobs[1]->id));
     }
 
-    public function test_posting_requires_an_admin_and_an_existing_rank(): void
+    public function test_posting_requires_a_signed_in_user_and_an_existing_rank(): void
     {
         $list = route('admin.job-postings.index');
         $store = route('admin.job-postings.store');
 
+        $this->get($list)->assertRedirect(route('admin.login'));
         $this->post($store)->assertRedirect(route('admin.login'));
-        $this->actingAs(User::factory()->create(['role' => 'staff']))->get($list)->assertForbidden();
-        $this->post($store)->assertForbidden();
 
         $this->actingAs(User::factory()->create(['role' => 'admin']))
             ->from($list)->post($store, ['rank_id' => 999, 'description' => 'A description.'])

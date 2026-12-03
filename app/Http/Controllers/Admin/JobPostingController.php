@@ -24,9 +24,9 @@ class JobPostingController extends Controller
                 ->select(['id', 'rank_id', 'rank_name', 'principal_id', 'description', 'available_slots', 'is_open', 'created_at'])
                 ->with('principal:id,principal_name')
                 ->withCount(['endorsements' => fn ($query) => $query->whereNotNull('endorsed_at')])
-                ->orderByRaw('CASE WHEN available_slots IS NULL THEN 1 ELSE 0 END')
-                ->orderByDesc('available_slots')
-                ->latest('id')->get(),
+                ->latest('created_at')
+                ->orderByDesc('id')
+                ->get(),
             'statusMessage' => $request->session()->get('success'),
         ]);
     }

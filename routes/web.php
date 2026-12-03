@@ -67,17 +67,18 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::put('/principals/{principal}', [AdminController::class, 'updatePrincipal'])->name('principals.update');
     Route::delete('/principals/{principal}', [AdminController::class, 'deletePrincipal'])->name('principals.destroy');
 
+    Route::get('/job-postings', [JobPostingController::class, 'index'])->name('job-postings.index');
+    Route::post('/job-postings', [JobPostingController::class, 'store'])->name('job-postings.store');
+    Route::put('/job-postings/{jobPosting}', [JobPostingController::class, 'update'])->name('job-postings.update');
+    Route::patch('/job-postings/{jobPosting}/status', [JobPostingController::class, 'updateStatus'])->name('job-postings.status.update');
+    Route::get('/job-postings/{jobPosting}/endorsements', [JobEndorsementController::class, 'index'])->name('job-postings.endorsements.index');
+    Route::post('/job-postings/{jobPosting}/endorsements', [JobEndorsementController::class, 'store'])->name('job-postings.endorsements.store');
+    Route::patch('/job-postings/{jobPosting}/endorsements/{endorsement}', [JobEndorsementController::class, 'update'])
+        ->scopeBindings()->name('job-postings.endorsements.update');
+    Route::delete('/job-postings/{jobPosting}/endorsements/{endorsement}', [JobEndorsementController::class, 'destroy'])
+        ->scopeBindings()->name('job-postings.endorsements.destroy');
+
     Route::middleware('admin.role')->group(function () {
-        Route::get('/job-postings', [JobPostingController::class, 'index'])->name('job-postings.index');
-        Route::post('/job-postings', [JobPostingController::class, 'store'])->name('job-postings.store');
-        Route::put('/job-postings/{jobPosting}', [JobPostingController::class, 'update'])->name('job-postings.update');
-        Route::patch('/job-postings/{jobPosting}/status', [JobPostingController::class, 'updateStatus'])->name('job-postings.status.update');
-        Route::get('/job-postings/{jobPosting}/endorsements', [JobEndorsementController::class, 'index'])->name('job-postings.endorsements.index');
-        Route::post('/job-postings/{jobPosting}/endorsements', [JobEndorsementController::class, 'store'])->name('job-postings.endorsements.store');
-        Route::patch('/job-postings/{jobPosting}/endorsements/{endorsement}', [JobEndorsementController::class, 'update'])
-            ->scopeBindings()->name('job-postings.endorsements.update');
-        Route::delete('/job-postings/{jobPosting}/endorsements/{endorsement}', [JobEndorsementController::class, 'destroy'])
-            ->scopeBindings()->name('job-postings.endorsements.destroy');
         Route::get('/company-settings', [AdminController::class, 'companySettings'])->name('company-settings.edit');
         Route::put('/company-settings', [AdminController::class, 'updateCompanySettings'])->name('company-settings.update');
         Route::get('/users', [AdminController::class, 'usersIndex'])->name('users.index');
