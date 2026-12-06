@@ -30,7 +30,7 @@ export default function PayrollCreate({ seafarers = [], contract_status = '', su
             return current || seafarer;
         }), [seafarers, selectedContractIds, data.entries]);
 
-    const changeEntry = (contractId, key, value) =
+    const changeEntry = (contractId, key, value) => {
         setData('entries', entries.map((entry) => {
             if (entry.contract_id !== contractId) return entry;
             const updated = { ...entry, [key]: value };
