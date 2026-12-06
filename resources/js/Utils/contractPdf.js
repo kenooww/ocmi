@@ -35,47 +35,40 @@ export async function buildContractPdf(templateBytes, contract, allotmentTemplat
         if (!text) return;
 
         const textFont = useBold ? bold : font;
-        let fittedSize = size;
-        if (align === 'center') {
-            fittedSize = Math.min(size, size * (width - 4) / textFont.widthOfTextAtSize(text, size));
-        } else {
-            while (fittedSize > 5 && bold.widthOfTextAtSize(text, fittedSize) > width - 4) {
-                fittedSize -= 0.25;
-            }
-        }
-        const textWidth = textFont.widthOfTextAtSize(text, fittedSize);
+        const textWidth = textFont.widthOfTextAtSize(text, size);
+        const scale = Math.min(1, (width - 4) / textWidth);
         page.drawText(text, {
-            x: align === 'center' ? x + (width - textWidth) / 2 : x,
+            x: align === 'center' ? x + (width - textWidth * scale) / 2 : x,
             y,
-            size: fittedSize,
+            size: size * scale,
             font: textFont,
             color: rgb(0, 0, 0),
         });
     };
 
-    // Text baselines match the printed rows in Contract.pdf (612 x 936 points).
-    putBaseline(121, 751, 458, c.seafarer_name, 8.5, true);
-    putBaseline(165, 739, 190, formatDate(c.date_of_birth), 8);
-    putBaseline(362, 739, 214, c.place_of_birth, 8);
-    putBaseline(189, 726, 390, c.permanent_address, 7.5);
+    // Start inside each printed underline and fit the value before the underline ends.
+    putBaseline(124, 751, 457, c.seafarer_name, 8.5, true);
+    putBaseline(167, 739, 121, formatDate(c.date_of_birth), 8);
+    putBaseline(368, 739, 212, c.place_of_birth, 8);
+    putBaseline(192, 726, 390, c.permanent_address, 7.5);
 
-    putBaseline(175, 713, 160, c.registration_no, 7);
-    putBaseline(342, 713, 125, c.srb_no, 7);
-    putBaseline(474, 713, 102, c.sid_no, 7);
+    putBaseline(179, 713, 115, c.registration_no, 7);
+    putBaseline(354, 713, 84, c.srb_no, 7);
+    putBaseline(490, 713, 90, c.sid_no, 7);
 
-    putBaseline(208, 659, 368, c.agency_name, 8, true);
-    putBaseline(257, 647, 319, c.dmw_agency_principal, 8);
-    putBaseline(268, 634, 308, c.principal_address, 7.5);
-    putBaseline(168, 621, 408, c.shipper_name || c.principal_name, 8);
-    putBaseline(179, 609, 397, c.shipper_address, 7.5);
+    putBaseline(211, 659, 372, c.agency_name, 8, true);
+    putBaseline(260, 647, 322, c.dmw_agency_principal, 8);
+    putBaseline(271, 634, 310, c.principal_address, 7.5);
+    putBaseline(171, 621, 408, c.shipper_name || c.principal_name, 8);
+    putBaseline(182, 609, 396, c.shipper_address, 7.5);
 
-    putBaseline(111, 558, 467, c.vessel_name, 8);
-    putBaseline(75, 545, 122, c.imo_number, 8);
-    putBaseline(203, 545, 230, c.flag, 8);
-    putBaseline(440, 545, 137, c.vessel_type, 8);
-    putBaseline(198, 533, 111, c.gross_registered_tonnage, 8);
-    putBaseline(313, 533, 157, c.year_built, 8);
-    putBaseline(474, 533, 103, c.classification_society, 8);
+    putBaseline(115, 558, 463, c.vessel_name, 8);
+    putBaseline(76, 545, 95, c.imo_number, 8);
+    putBaseline(210, 545, 157, c.flag, 8);
+    putBaseline(457, 545, 120, c.vessel_type, 8);
+    putBaseline(200, 533, 60, c.gross_registered_tonnage, 8);
+    putBaseline(321, 533, 47, c.year_built, 8);
+    putBaseline(489, 533, 90, c.classification_society, 8);
 
     putBaseline(172, 457, 398, c.duration, 8);
     putBaseline(111, 444, 459, c.position, 8);
@@ -103,21 +96,23 @@ export async function buildContractPdf(templateBytes, contract, allotmentTemplat
         const details = salaryAllotmentDetails(c);
         const allotmentPdf = await PDFDocument.load(allotmentTemplateBytes);
         const [allotmentCover, allotmentReminder] = await pdf.copyPages(allotmentPdf, [0, 1]);
+        const printableCharacters = new Set(font.getCharacterSet());
 
-        const textOnAllotment = (value, x, y, size = 7.5, useBold = false, width = 155) => {
-            const content = upper(value);
+        const textOnAllotment = (value, x, y, size = 7.5, useBold = false, width = 155, preserveCase = false) => {
+            const content = preserveCase
+                ? Array.from(String(value ?? '').replace(/\s+/g, ' ').trim(), (character) =>
+                    printableCharacters.has(character.codePointAt(0)) ? character : '?').join('')
+                : upper(value);
             if (!content) return;
 
-            let fittedSize = size;
-            while (fittedSize > 5.5 && font.widthOfTextAtSize(content, fittedSize) > width - 4) {
-                fittedSize -= 0.25;
-            }
+            const textFont = useBold ? bold : font;
+            const textWidth = textFont.widthOfTextAtSize(content, size);
 
             allotmentCover.drawText(content, {
                 x,
                 y,
-                size: fittedSize,
-                font: useBold ? bold : font,
+                size: size * Math.min(1, (width - 4) / textWidth),
+                font: textFont,
                 color: rgb(0, 0, 0),
             });
         };
@@ -135,27 +130,29 @@ export async function buildContractPdf(templateBytes, contract, allotmentTemplat
         textOnAllotment(formatDate(details.date_of_birth), 394, 839, 8);
         textOnAllotment(details.place_of_birth, 394, 827, 8);
         textOnAllotment(details.permanent_address, 394, 796, 7);
-
-        const allotments = [
-            { amount: c.allotment_amount, name: c.allottee_name, relationship: c.allottee_relationship, address: c.allottee_address, bank: c.allottee_bank, account: c.allottee_account_number },
-            { amount: c.allotment_amount_2, name: c.allottee_2_name, relationship: c.allottee_2_relationship, address: c.allottee_2_address, bank: c.allottee_2_bank, account: c.allottee_2_account_number },
-            { amount: c.allotment_amount_3, name: c.allottee_3_name, relationship: c.allottee_3_relationship, address: c.allottee_3_address, bank: c.allottee_3_bank, account: c.allottee_3_account_number },
-        ];
+        textOnAllotment(c.allotment_leave_sub, 170, 827, 8, false, 130);
+        textOnAllotment(c.allotment_extra_allowance, 170, 814, 8, false, 130);
+        textOnAllotment(c.allotment_extra_bonus, 170, 802, 8, false, 130);
+        textOnAllotment(c.allotment_pay_onboard, 170, 789, 8, false, 130);
+        textOnAllotment(formatDate(c.allotment_departure_date), 170, 777, 8, false, 130);
 
         const allotteeRows = [
-            { nameY: 742, addressY: 724, relationY: 742, amountY: 724, accountY: 688, bankY: 665 },
-            { nameY: 624, addressY: 606, relationY: 624, amountY: 606, accountY: 570, bankY: 547 },
-            { nameY: 507, addressY: 489, relationY: 507, amountY: 489, accountY: 453, bankY: 430 },
+            { nameY: 742, addressY: 724, contactY: 677, paymentY: 706, accountY: 688, bankY: 665 },
+            { nameY: 624, addressY: 606, contactY: 559, paymentY: 589, accountY: 570, bankY: 547 },
+            { nameY: 507, addressY: 489, contactY: 442, paymentY: 471, accountY: 453, bankY: 430 },
         ];
 
-        allotments.forEach((allotment, index) => {
-            const row = allotteeRows[index];
-            textOnAllotment(allotment.name, 170, row.nameY, 8, true, 130);
-            textOnAllotment(allotment.address, 170, row.addressY, 7, false, 130);
-            textOnAllotment(allotment.relationship, 394, row.relationY, 8);
-            textOnAllotment(allotment.amount, 394, row.amountY, 8);
-            textOnAllotment(allotment.account, 394, row.accountY, 7);
-            textOnAllotment(allotment.bank, 394, row.bankY, 7);
+        allotteeRows.forEach((row, index) => {
+            const suffix = index === 0 ? '' : `_${index + 1}`;
+            const allotteeKey = `allottee${suffix}`;
+            textOnAllotment(c[`${allotteeKey}_name`], 170, row.nameY, 8, true, 130);
+            textOnAllotment(c[`${allotteeKey}_address`], 170, row.addressY, 7, false, 130);
+            textOnAllotment(c[`${allotteeKey}_contact_details`], 170, row.contactY, 7.5, false, 130, true);
+            textOnAllotment(c[`${allotteeKey}_relationship`], 394, row.nameY, 8);
+            textOnAllotment(c[`allotment_amount${suffix}`], 394, row.addressY, 8);
+            textOnAllotment(c[`${allotteeKey}_payment_thru`], 394, row.paymentY, 7.5, false, 155, true);
+            textOnAllotment(c[`${allotteeKey}_account_number`], 394, row.accountY, 7);
+            textOnAllotment(c[`${allotteeKey}_bank`], 394, row.bankY, 7);
         });
 
         textOnAllotment(details.allotment_seafarer_name, 65, 393, 8, true, 232);

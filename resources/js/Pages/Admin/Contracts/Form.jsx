@@ -12,11 +12,17 @@ const emptyContract = {
     contract_date: '', contract_place: '', contract_status: '', end_contract_date: '', seafarer_signature_name: '', employer_name: '', employer_designation: '', approved_by_name: '',
     approved_by_designation: '', dmw_place: '', approved_date: '',
     allotment_seafarer_name: '', allotment_position: '', allotment_vessel_name: '', allotment_monthly_salary: '', allotment_amount: '',
+    allotment_leave_sub: '', allotment_extra_allowance: '', allotment_extra_bonus: '', allotment_pay_onboard: '', allotment_departure_date: '',
     allottee_name: '', allottee_relationship: '', allottee_address: '', allottee_bank: '', allottee_account_number: '',
+    allottee_contact_details: '', allottee_payment_thru: '',
     allotment_amount_2: '', allottee_2_name: '', allottee_2_relationship: '', allottee_2_address: '', allottee_2_bank: '', allottee_2_account_number: '',
+    allottee_2_contact_details: '', allottee_2_payment_thru: '',
     allotment_amount_3: '', allottee_3_name: '', allottee_3_relationship: '', allottee_3_address: '', allottee_3_bank: '', allottee_3_account_number: '',
+    allottee_3_contact_details: '', allottee_3_payment_thru: '',
     allotment_date: '', allotment_place: '',
 };
+
+const allotmentPayOptions = { min: 0, max: 100000000, step: '0.01', inputMode: 'decimal' };
 
 function dateValue(value) {
     return value ? String(value).slice(0, 10) : '';
@@ -40,6 +46,7 @@ export default function ContractForm({ contract, seafarers = [], principals = []
         end_contract_date: dateValue(contract.end_contract_date),
         approved_date: dateValue(contract.approved_date),
         allotment_date: dateValue(contract.allotment_date),
+        allotment_departure_date: dateValue(contract.allotment_departure_date),
     } : { ...emptyContract, ...defaults };
 
     const { data, setData, transform, post, put, processing, errors } = useForm(initial);
@@ -300,6 +307,11 @@ export default function ContractForm({ contract, seafarers = [], principals = []
                                     <div className="break-words rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800">{value === '' ? '—' : value}</div>
                                 </div>
                             ))}
+                            {field('allotment_leave_sub', 'Leave sub.', 'number', allotmentPayOptions)}
+                            {field('allotment_extra_allowance', 'Extra allowance', 'number', allotmentPayOptions)}
+                            {field('allotment_extra_bonus', 'Extra Bonus', 'number', allotmentPayOptions)}
+                            {field('allotment_pay_onboard', 'Pay onboard', 'number', allotmentPayOptions)}
+                            {field('allotment_departure_date', 'Date of departure', 'date')}
                             {field('allotment_date', 'Date', 'date')}
                             {field('allotment_place', 'Place')}
                         </Section>
@@ -307,13 +319,8 @@ export default function ContractForm({ contract, seafarers = [], principals = []
                         <div className="grid gap-5 lg:grid-cols-3">
                             {[1, 2, 3].map((number) => {
                                 const prefix = number === 1 ? '' : `_${number}`;
-                                const amountKey = number === 1 ? 'allotment_amount' : `allotment_amount_${number}`;
-                                const nameKey = number === 1 ? 'allottee_name' : `allottee_${number}_name`;
-                                const relationshipKey = number === 1 ? 'allottee_relationship' : `allottee_${number}_relationship`;
-                                const addressKey = number === 1 ? 'allottee_address' : `allottee_${number}_address`;
-                                const bankKey = number === 1 ? 'allottee_bank' : `allottee_${number}_bank`;
-                                const accountKey = number === 1 ? 'allottee_account_number' : `allottee_${number}_account_number`;
-                                void prefix;
+                                const amountKey = `allotment_amount${prefix}`;
+                                const allotteeKey = `allottee${prefix}`;
                                 return (
                                     <section key={number} className="rounded-xl border border-slate-200 bg-white shadow-sm">
                                         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
@@ -322,11 +329,13 @@ export default function ContractForm({ contract, seafarers = [], principals = []
                                         </div>
                                         <div className="grid gap-4 p-5">
                                             {field(amountKey, 'Amount of Allotment', 'number', { min: 0, step: '0.01', inputMode: 'decimal', pattern: '[0-9]*(\\.[0-9]+)?' })}
-                                            {field(nameKey, 'Name of Allottee')}
-                                            {field(relationshipKey, 'Relationship to Seafarer')}
-                                            {field(addressKey, 'Address', 'textarea', { rows: 3 })}
-                                            {field(bankKey, 'Bank')}
-                                            {field(accountKey, 'Account Number')}
+                                            {field(`${allotteeKey}_name`, 'Name of Allottee')}
+                                            {field(`${allotteeKey}_relationship`, 'Relationship to Seafarer')}
+                                            {field(`${allotteeKey}_address`, 'Address', 'textarea', { rows: 3 })}
+                                            {field(`${allotteeKey}_contact_details`, 'Contact Details')}
+                                            {field(`${allotteeKey}_payment_thru`, 'Payment Thru')}
+                                            {field(`${allotteeKey}_bank`, 'Bank')}
+                                            {field(`${allotteeKey}_account_number`, 'Account Number')}
                                         </div>
                                     </section>
                                 );
