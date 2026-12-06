@@ -287,11 +287,10 @@ export default function ContractPrint({ contract }) {
 
                     <div style={{ marginTop: '28px', textAlign: 'center' }}>
                         <strong>Approved by the DMW:</strong><br />
-                        <div style={{ display: 'inline-block', width: '260px', minHeight: '70px', border: '1px solid #111', marginTop: '8px', paddingTop: '7px' }}>
-                            <strong>{display(c.approved_by_name).toUpperCase()}</strong><br />
-                            {display(c.approved_by_designation).toUpperCase()}<br />
-                            {display(c.dmw_place).toUpperCase()}<br />
-                            {dateDisplay(c.approved_date)}
+                        <div style={{ width: '260px', margin: '26px auto 0' }}>
+                            <strong>{display(c.approved_by_name).toUpperCase()}</strong>
+                            <span className="signature-line" />
+                            Name and Signature of DMW Official
                         </div>
                     </div>
                 </article>

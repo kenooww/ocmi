@@ -70,7 +70,9 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::get('/job-postings', [JobPostingController::class, 'index'])->name('job-postings.index');
     Route::post('/job-postings', [JobPostingController::class, 'store'])->name('job-postings.store');
     Route::put('/job-postings/{jobPosting}', [JobPostingController::class, 'update'])->name('job-postings.update');
+    Route::delete('/job-postings/{jobPosting}', [JobPostingController::class, 'destroy'])->middleware('admin.role')->name('job-postings.destroy');
     Route::patch('/job-postings/{jobPosting}/status', [JobPostingController::class, 'updateStatus'])->name('job-postings.status.update');
+    Route::get('/job-postings/{jobPosting}/print', [JobEndorsementController::class, 'print'])->name('job-postings.print');
     Route::get('/job-postings/{jobPosting}/endorsements', [JobEndorsementController::class, 'index'])->name('job-postings.endorsements.index');
     Route::post('/job-postings/{jobPosting}/endorsements', [JobEndorsementController::class, 'store'])->name('job-postings.endorsements.store');
     Route::patch('/job-postings/{jobPosting}/endorsements/{endorsement}', [JobEndorsementController::class, 'update'])

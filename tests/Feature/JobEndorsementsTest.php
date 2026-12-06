@@ -15,6 +15,47 @@ class JobEndorsementsTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_print_includes_job_details_and_only_confirmed_endorsements_for_the_posting(): void
+    {
+        $principal = Principal::create(['principal_name' => 'Ocean Fleet']);
+        $posting = JobPosting::create([
+            'rank_name' => 'Chief Officer',
+            'principal_id' => $principal->id,
+            'description' => 'Job opening.',
+            'available_slots' => 0,
+            'is_open' => false,
+        ]);
+        $staff = User::factory()->create(['role' => 'staff']);
+        $confirmed = [
+            'seafarer_name' => 'Ana Endorsed',
+            'applied_rank' => $posting->rank_name,
+            'principal_name' => $principal->principal_name,
+            'endorsed_by' => $staff->id,
+            'endorsed_at' => now(),
+            'endorsement_date' => '2026-12-01',
+        ];
+        $posting->endorsements()->create($confirmed);
+        $posting->endorsements()->create(['seafarer_name' => 'Ben Pending', 'applied_rank' => $posting->rank_name]);
+        $otherPosting = JobPosting::create(['rank_name' => $posting->rank_name, 'description' => 'Different opening.']);
+        $otherPosting->endorsements()->create([...$confirmed, 'seafarer_name' => 'Carlo Endorsed']);
+        $print = route('admin.job-postings.print', $posting);
+
+        $this->get($print)->assertRedirect(route('admin.login'));
+        $this->actingAs($staff)->get($print)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Admin/JobPostingPrint')
+            ->where('posting.rank_name', $posting->rank_name)
+            ->where('posting.description', $posting->description)
+            ->where('posting.is_open', false)
+            ->where('posting.available_slots', 0)
+            ->where('posting.principal.principal_name', $principal->principal_name)
+            ->has('endorsements', 1)
+            ->where('endorsements.0.seafarer_name', 'Ana Endorsed')
+            ->where('endorsements.0.principal_name', $principal->principal_name)
+            ->where('endorsements.0.endorsement_date', '2026-12-01')
+            ->where('endorsements.0.endorser.name', $staff->name)
+            ->missing('eligibleSeafarers'));
+    }
+
     public function test_only_approved_seafarers_with_the_posted_applied_rank_can_be_endorsed(): void
     {
         $posting = JobPosting::create(['rank_name' => 'Chief Officer', 'description' => 'Job opening.', 'available_slots' => 2]);

@@ -40,6 +40,20 @@ class JobEndorsementController extends Controller
         ]);
     }
 
+    public function print(JobPosting $jobPosting): Response
+    {
+        $jobPosting->load('principal:id,principal_name');
+
+        return Inertia::render('Admin/JobPostingPrint', [
+            'posting' => $jobPosting->only(['id', 'rank_name', 'description', 'is_open', 'available_slots', 'principal', 'created_at']),
+            'endorsements' => $jobPosting->endorsements()
+                ->whereNotNull('endorsed_at')
+                ->with('endorser:id,name')
+                ->latest('id')
+                ->get(['id', 'seafarer_name', 'applied_rank', 'principal_name', 'endorsed_by', 'endorsed_at', 'endorsement_date']),
+        ]);
+    }
+
     public function store(Request $request, JobPosting $jobPosting): RedirectResponse
     {
         $data = $request->validate(['client_id' => ['required', 'integer']]);

@@ -30,11 +30,11 @@ class SeafarerContract extends Model
     ];
 
     protected $casts = [
-        'date_of_birth' => 'date',
+        'date_of_birth' => 'date:Y-m-d',
         'contract_date' => 'date:Y-m-d',
         'end_contract_date' => 'date:Y-m-d',
         'approved_date' => 'date',
-        'allotment_date' => 'date',
+        'allotment_date' => 'date:Y-m-d',
     ];
 
     public function client(): BelongsTo

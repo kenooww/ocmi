@@ -17,6 +17,7 @@ class SeafarerContractController extends Controller
     {
         return Client::query()
             ->where('privacy_act_accepted', true)
+            ->withCasts(['date_of_birth' => 'date:Y-m-d'])
             ->orderBy('first_name')
             ->orderBy('last_name')
             ->get(['id', 'name', 'first_name', 'middle_name', 'last_name', 'date_of_birth', 'place_of_birth', 'current_home_address', 'current_position', 'e_registration_number']);
@@ -142,7 +143,10 @@ class SeafarerContractController extends Controller
     public function print(SeafarerContract $contract)
     {
         return Inertia::render('Admin/Contracts/Print', [
-            'contract' => $contract->load('client:id,name,first_name,middle_name,last_name'),
+            'contract' => $contract->load(['client' => fn ($query) => $query
+                ->select('id', 'name', 'first_name', 'middle_name', 'last_name', 'current_position',
+                    'date_of_birth', 'place_of_birth', 'current_home_address', 'sss_no', 'philhealth_no', 'pagibig_no')
+                ->withCasts(['date_of_birth' => 'date:Y-m-d'])]),
         ]);
     }
 

@@ -156,6 +156,32 @@ class JobPostingsTest extends TestCase
         $this->assertDatabaseCount('job_postings', 0);
     }
 
+    public function test_only_admins_can_remove_a_posting_and_its_endorsements(): void
+    {
+        $posting = JobPosting::create(['rank_name' => 'Chief Officer', 'description' => 'Job opening.']);
+        $endorsement = $posting->endorsements()->create([
+            'seafarer_name' => 'Ana Seafarer',
+            'applied_rank' => $posting->rank_name,
+            'endorsed_at' => now(),
+        ]);
+        $list = route('admin.job-postings.index');
+        $remove = route('admin.job-postings.destroy', $posting);
+
+        $this->delete($remove)->assertRedirect(route('admin.login'));
+        $this->actingAs(User::factory()->create(['role' => 'staff']))->get($list)
+            ->assertInertia(fn (Assert $page) => $page->where('canRemove', false));
+        $this->delete($remove)->assertForbidden();
+        $this->assertModelExists($posting);
+        $this->assertModelExists($endorsement);
+
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->get($list)
+            ->assertInertia(fn (Assert $page) => $page->where('canRemove', true));
+        $this->delete($remove)->assertRedirect($list)->assertSessionHas('success', 'Job posting removed.');
+        $this->assertModelMissing($posting);
+        $this->assertModelMissing($endorsement);
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->has('jobPostings.data', 0));
+    }
+
     public function test_homepage_lists_four_open_jobs_per_page_newest_first(): void
     {
         foreach (range(1, 7) as $number) {

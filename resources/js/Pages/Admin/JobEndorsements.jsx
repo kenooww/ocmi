@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Combobox, ComboboxButton, ComboboxInput, ComboboxOption, ComboboxOptions } from '@headlessui/react';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft, Check, ChevronDown, Search } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Printer, Search } from 'lucide-react';
 import AdminTabs from '@/Components/Admin/AdminTabs';
 import InputError from '@/Components/InputError';
 
@@ -133,6 +133,10 @@ export default function JobEndorsements({ posting, eligibleSeafarers, principals
                         <span className={`rounded px-2 py-1 text-xs font-medium ${posting.is_open ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
                             {posting.is_open ? 'Open' : 'Closed'}
                         </span>
+                        <Link href={route('admin.job-postings.print', posting.id)}
+                            className="ml-auto inline-flex items-center gap-2 rounded border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                            <Printer size={16} aria-hidden="true" /> Print job posting
+                        </Link>
                     </div>
                     <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-600">{posting.description}</p>
                     <dl className="mt-4 flex flex-wrap gap-6 text-sm">

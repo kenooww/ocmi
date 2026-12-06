@@ -27,6 +27,7 @@ class JobPostingController extends Controller
                 ->latest('created_at')
                 ->orderByDesc('id')
                 ->get(),
+            'canRemove' => $request->user()->role === 'admin',
             'statusMessage' => $request->session()->get('success'),
         ]);
     }
@@ -78,6 +79,13 @@ class JobPostingController extends Controller
         }, 3);
 
         return back()->with('success', $open ? 'Job reopened on the homepage.' : 'Job closed.');
+    }
+
+    public function destroy(JobPosting $jobPosting): RedirectResponse
+    {
+        $jobPosting->delete();
+
+        return redirect()->route('admin.job-postings.index')->with('success', 'Job posting removed.');
     }
 
     private function postingData(Request $request, int $minimumSlots = 1): array

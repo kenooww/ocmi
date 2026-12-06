@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
+import { Description, DialogTitle } from '@headlessui/react';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, CircleCheck, CircleX, Pencil, Search, Ship, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CircleCheck, CircleX, ClipboardCheck, Pencil, Search, Ship, Trash2, X } from 'lucide-react';
 import AdminTabs from '@/Components/Admin/AdminTabs';
 import InputError from '@/Components/InputError';
+import Modal from '@/Components/Modal';
 
 const emptyPosting = { rank_id: '', principal_id: '', description: '', available_slots: '' };
 const fieldClass = 'mt-1 block w-full rounded border-slate-300 text-sm focus:border-[#1F6F5C] focus:ring-[#1F6F5C]';
@@ -11,8 +13,9 @@ const pageButtonClass = 'inline-flex items-center gap-1 rounded border border-sl
 const postingsPerPage = 15;
 const postedDate = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeZone: 'Asia/Manila' });
 
-export default function JobPostings({ ranks, principals, jobPostings, statusMessage }) {
+export default function JobPostings({ ranks, principals, jobPostings, canRemove, statusMessage }) {
     const [editing, setEditing] = useState(null);
+    const [postingToRemove, setPostingToRemove] = useState(null);
     const [search, setSearch] = useState('');
     const [page, setPage] = useState(1);
     const rankField = useRef(null);
@@ -20,6 +23,7 @@ export default function JobPostings({ ranks, principals, jobPostings, statusMess
     const listingHeading = useRef(null);
     const form = useForm(emptyPosting);
     const status = useForm();
+    const removal = useForm();
     const term = search.trim().toLowerCase();
     const matchingPostings = term ? jobPostings.filter(({ rank_name, description }) =>
         rank_name.toLowerCase().includes(term) || description.toLowerCase().includes(term)) : jobPostings;
@@ -75,6 +79,16 @@ export default function JobPostings({ ranks, principals, jobPostings, statusMess
     const toggle = (posting) => {
         status.transform(() => ({ is_open: !posting.is_open }));
         status.patch(route('admin.job-postings.status.update', posting.id), { preserveScroll: true });
+    };
+
+    const remove = () => {
+        removal.delete(route('admin.job-postings.destroy', postingToRemove.id), {
+            preserveScroll: true,
+            onSuccess: () => {
+                if (editing?.id === postingToRemove.id) reset();
+                setPostingToRemove(null);
+            },
+        });
     };
 
     return (
@@ -166,11 +180,11 @@ export default function JobPostings({ ranks, principals, jobPostings, statusMess
                                 <colgroup>
                                     <col className="w-[19%]" />
                                     <col className="w-[16%]" />
-                                    <col className="w-[22%]" />
+                                    <col className={canRemove ? 'w-[15%]' : 'w-[19%]'} />
                                     <col className="w-[12%]" />
                                     <col className="w-[12%]" />
                                     <col className="w-[9%]" />
-                                    <col className="w-[10%]" />
+                                    <col className={canRemove ? 'w-[17%]' : 'w-[13%]'} />
                                 </colgroup>
                                 <thead>
                                     <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
@@ -187,6 +201,7 @@ export default function JobPostings({ ranks, principals, jobPostings, statusMess
                                     {visiblePostings.length ? visiblePostings.map((posting) => {
                                         const StatusIcon = posting.is_open ? CircleX : CircleCheck;
                                         const statusAction = posting.is_open ? 'Close job' : 'Reopen job';
+                                        const endorsementAction = posting.is_open ? 'Proceed to endorse' : 'View endorsements';
 
                                         return (
                                             <tr key={posting.id} className="text-sm transition hover:bg-slate-50">
@@ -196,10 +211,6 @@ export default function JobPostings({ ranks, principals, jobPostings, statusMess
                                                         <span className="break-words">{posting.rank_name}</span>
                                                     </span>
                                                     <p className="mt-1 text-xs text-slate-600">{posting.endorsements_count} endorsed</p>
-                                                    <Link href={route('admin.job-postings.endorsements.index', posting.id)}
-                                                        className="mt-2 inline-flex rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">
-                                                        {posting.is_open ? 'Proceed to endorse' : 'View endorsements'}
-                                                    </Link>
                                                 </th>
                                                 <td className="break-words px-2 py-4 leading-snug text-slate-600">{posting.principal?.principal_name ?? 'Not set'}</td>
                                                 <td className="whitespace-pre-wrap break-words px-2 py-4 leading-snug text-slate-600">{posting.description}</td>
@@ -216,6 +227,11 @@ export default function JobPostings({ ranks, principals, jobPostings, statusMess
                                                 </td>
                                                 <td className="px-2 py-4">
                                                     <div className="flex flex-nowrap justify-end gap-1">
+                                                        <Link href={route('admin.job-postings.endorsements.index', posting.id)}
+                                                            title={endorsementAction} aria-label={`${endorsementAction} for ${posting.rank_name}`}
+                                                            className={`${actionClass} border-emerald-100 bg-emerald-50 text-emerald-700 hover:border-emerald-200 hover:bg-emerald-100`}>
+                                                            <ClipboardCheck size={13} aria-hidden="true" />
+                                                        </Link>
                                                         <button type="button" onClick={() => edit(posting)} disabled={form.processing}
                                                             title="Edit" aria-label={`Edit ${posting.rank_name} posting`}
                                                             className={`${actionClass} border-sky-100 bg-sky-50 text-sky-700 hover:border-sky-200 hover:bg-sky-100`}>
@@ -226,6 +242,13 @@ export default function JobPostings({ ranks, principals, jobPostings, statusMess
                                                             className={`${actionClass} ${posting.is_open ? 'border-amber-100 bg-amber-50 text-amber-700 hover:border-amber-200 hover:bg-amber-100' : 'border-emerald-100 bg-emerald-50 text-emerald-700 hover:border-emerald-200 hover:bg-emerald-100'}`}>
                                                             <StatusIcon size={13} aria-hidden="true" />
                                                         </button>
+                                                        {canRemove && (
+                                                            <button type="button" onClick={() => setPostingToRemove(posting)} disabled={removal.processing}
+                                                                title="Remove job posting" aria-label={`Remove ${posting.rank_name} posting`}
+                                                                className={`${actionClass} border-red-100 bg-red-50 text-red-700 hover:border-red-200 hover:bg-red-100`}>
+                                                                <Trash2 size={13} aria-hidden="true" />
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 </td>
                                             </tr>
@@ -259,6 +282,24 @@ export default function JobPostings({ ranks, principals, jobPostings, statusMess
                     </section>
                 </div>
             </div>
+            <Modal show={Boolean(postingToRemove)} maxWidth="md" closeable={!removal.processing} onClose={() => setPostingToRemove(null)}>
+                <div className="p-6">
+                    <DialogTitle className="text-lg font-semibold text-slate-900">Remove job posting?</DialogTitle>
+                    <Description className="mt-2 break-words text-sm text-slate-600">
+                        Removing the {postingToRemove?.rank_name} posting permanently deletes it and its endorsement records.
+                    </Description>
+                    <div className="mt-5 flex flex-wrap justify-end gap-2">
+                        <button type="button" data-autofocus disabled={removal.processing} onClick={() => setPostingToRemove(null)}
+                            className="rounded border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+                            Cancel
+                        </button>
+                        <button type="button" disabled={removal.processing} onClick={remove}
+                            className="rounded bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50">
+                            {removal.processing ? 'Removing…' : 'Remove job posting'}
+                        </button>
+                    </div>
+                </div>
+            </Modal>
         </AdminTabs>
     );
 }

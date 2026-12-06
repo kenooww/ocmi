@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { salaryAllotmentDetails } from './salaryAllotment.js';
 
 const upper = (value) => String(value ?? '').toUpperCase().replace(/\s+/g, ' ').trim();
 
@@ -29,20 +30,25 @@ export async function buildContractPdf(templateBytes, contract, allotmentTemplat
     const page = pdf.getPages()[0];
     const c = contract || {};
 
-    const putBaseline = (x, y, width, value, size = 8, useBold = false) => {
+    const putBaseline = (x, y, width, value, size = 8, useBold = false, align = 'left') => {
         const text = upper(value);
         if (!text) return;
 
+        const textFont = useBold ? bold : font;
         let fittedSize = size;
-        while (fittedSize > 5 && bold.widthOfTextAtSize(text, fittedSize) > width - 4) {
-            fittedSize -= 0.25;
+        if (align === 'center') {
+            fittedSize = Math.min(size, size * (width - 4) / textFont.widthOfTextAtSize(text, size));
+        } else {
+            while (fittedSize > 5 && bold.widthOfTextAtSize(text, fittedSize) > width - 4) {
+                fittedSize -= 0.25;
+            }
         }
-
+        const textWidth = textFont.widthOfTextAtSize(text, fittedSize);
         page.drawText(text, {
-            x,
+            x: align === 'center' ? x + (width - textWidth) / 2 : x,
             y,
             size: fittedSize,
-            font: useBold ? bold : font,
+            font: textFont,
             color: rgb(0, 0, 0),
         });
     };
@@ -85,16 +91,16 @@ export async function buildContractPdf(templateBytes, contract, allotmentTemplat
     putBaseline(432, 229, 82, witness.monthYear, 7.5);
     putBaseline(521, 229, 56, c.contract_place, 7.5);
 
-    putBaseline(42, 166, 220, c.seafarer_signature_name, 8, true);
-    putBaseline(330, 166, 220, c.employer_name, 8, true);
-    putBaseline(330, 128, 220, c.employer_designation, 7.5);
+    // The template's signature rules are 223 points wide, at y=169 and y=65.
+    putBaseline(58.25, 175, 223.25, c.seafarer_signature_name, 8, true, 'center');
+    putBaseline(329.5, 175, 223.25, c.employer_name, 8, true, 'center');
 
-    putBaseline(215, 58, 180, c.approved_by_name, 7.5, true);
-    putBaseline(215, 46, 180, c.approved_by_designation, 6.5);
-    putBaseline(215, 34, 180, c.dmw_place, 6.5);
-    putBaseline(215, 22, 180, formatDate(c.approved_date), 6.5);
+    putBaseline(190.4, 73, 223.25, c.approved_by_name, 8, true, 'center');
+    // Cover the approval-date caption printed in the template.
+    page.drawRectangle({ x: 263, y: 35, width: 86, height: 14, color: rgb(1, 1, 1) });
 
     if (allotmentTemplateBytes) {
+        const details = salaryAllotmentDetails(c);
         const allotmentPdf = await PDFDocument.load(allotmentTemplateBytes);
         const [allotmentCover, allotmentReminder] = await pdf.copyPages(allotmentPdf, [0, 1]);
 
@@ -117,15 +123,18 @@ export async function buildContractPdf(templateBytes, contract, allotmentTemplat
         };
 
         // Crew table values are placed in the second and fourth columns.
-        textOnAllotment(c.allotment_seafarer_name || c.seafarer_name, 170, 888, 8, true, 130);
-        textOnAllotment(c.allotment_position || c.position, 394, 888, 8);
-        textOnAllotment(c.allotment_vessel_name || c.vessel_name, 170, 876, 8, false, 130);
-        textOnAllotment(c.allotment_monthly_salary || c.basic_monthly_salary, 170, 864, 8, false, 130);
-        textOnAllotment(c.overtime, 170, 851, 8, false, 130);
-        textOnAllotment(c.leave_pay, 170, 839, 8, false, 130);
-        textOnAllotment(formatDate(c.date_of_birth), 394, 839, 8);
-        textOnAllotment(c.place_of_birth, 394, 827, 8);
-        textOnAllotment(c.permanent_address, 394, 796, 7);
+        textOnAllotment(details.allotment_seafarer_name, 170, 888, 8, true, 130);
+        textOnAllotment(details.allotment_position, 394, 888, 8);
+        textOnAllotment(details.allotment_vessel_name, 170, 876, 8, false, 130);
+        textOnAllotment(details.sss_no, 394, 876, 8);
+        textOnAllotment(details.allotment_monthly_salary, 170, 864, 8, false, 130);
+        textOnAllotment(details.philhealth_no, 394, 864, 8);
+        textOnAllotment(details.overtime, 170, 851, 8, false, 130);
+        textOnAllotment(details.pagibig_no, 394, 851, 8);
+        textOnAllotment(details.leave_pay, 170, 839, 8, false, 130);
+        textOnAllotment(formatDate(details.date_of_birth), 394, 839, 8);
+        textOnAllotment(details.place_of_birth, 394, 827, 8);
+        textOnAllotment(details.permanent_address, 394, 796, 7);
 
         const allotments = [
             { amount: c.allotment_amount, name: c.allottee_name, relationship: c.allottee_relationship, address: c.allottee_address, bank: c.allottee_bank, account: c.allottee_account_number },
@@ -149,6 +158,7 @@ export async function buildContractPdf(templateBytes, contract, allotmentTemplat
             textOnAllotment(allotment.bank, 394, row.bankY, 7);
         });
 
+        textOnAllotment(details.allotment_seafarer_name, 65, 393, 8, true, 232);
         textOnAllotment(formatDate(c.allotment_date), 447, 251, 7.5, false, 100);
 
         pdf.addPage(allotmentCover);

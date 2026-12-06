@@ -1,7 +1,8 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft, Printer, Save } from 'lucide-react';
 import AdminTabs from '@/Components/Admin/AdminTabs';
-import { useEffect, useState } from 'react';
+import { allotmentFieldsByContractField, salaryAllotmentDetails, seafarerFullName } from '@/Utils/salaryAllotment';
+import { useState } from 'react';
 
 const emptyContract = {
     client_id: '', contract_number: '', status: 'Draft', seafarer_name: '', date_of_birth: '', place_of_birth: '', permanent_address: '', registration_no: '', srb_no: '', sid_no: '',
@@ -41,25 +42,17 @@ export default function ContractForm({ contract, seafarers = [], principals = []
         allotment_date: dateValue(contract.allotment_date),
     } : { ...emptyContract, ...defaults };
 
-    const { data, setData, post, put, processing, errors } = useForm(initial);
+    const { data, setData, transform, post, put, processing, errors } = useForm(initial);
     const [activeTab, setActiveTab] = useState('contract');
     const [seafarerSearch, setSeafarerSearch] = useState(initial.seafarer_name || '');
     const [seafarerDropdownOpen, setSeafarerDropdownOpen] = useState(false);
 
-    const seafarerName = (seafarer) => [seafarer.first_name, seafarer.middle_name, seafarer.last_name].filter(Boolean).join(' ') || seafarer.name || '';
     const seafarerMatches = seafarerSearch.trim()
-        ? seafarers.filter((seafarer) => seafarerName(seafarer).toLowerCase().includes(seafarerSearch.trim().toLowerCase())).slice(0, 20)
+        ? seafarers.filter((seafarer) => seafarerFullName(seafarer).toLowerCase().includes(seafarerSearch.trim().toLowerCase())).slice(0, 20)
         : [];
-
-    useEffect(() => {
-        setData((current) => ({
-            ...current,
-            allotment_seafarer_name: current.seafarer_name || '',
-            allotment_position: current.position || '',
-            allotment_vessel_name: current.vessel_name || '',
-            allotment_monthly_salary: current.basic_monthly_salary || '',
-        }));
-    }, [data.seafarer_name, data.position, data.vessel_name, data.basic_monthly_salary]);
+    const selectedSeafarer = seafarers.find((seafarer) => String(seafarer.id) === String(data.client_id))
+        ?? (data.client_id === contract?.client_id ? contract?.client : null);
+    const allotment = salaryAllotmentDetails(data, selectedSeafarer);
 
     const selectSeafarer = (clientId) => {
         const seafarer = seafarers.find((item) => String(item.id) === String(clientId));
@@ -68,7 +61,7 @@ export default function ContractForm({ contract, seafarers = [], principals = []
             return;
         }
 
-        const name = [seafarer.first_name, seafarer.middle_name, seafarer.last_name].filter(Boolean).join(' ') || seafarer.name || '';
+        const name = seafarerFullName(seafarer);
         setData((current) => ({
             ...current,
             client_id: seafarer.id,
@@ -81,17 +74,31 @@ export default function ContractForm({ contract, seafarers = [], principals = []
             sid_no: seafarer.e_registration_number || '',
             position: seafarer.current_position || current.position,
             seafarer_signature_name: name,
-            allotment_seafarer_name: name,
-            allotment_position: seafarer.current_position || current.position,
-            allotment_monthly_salary: current.basic_monthly_salary || '',
-            allotment_vessel_name: current.vessel_name || '',
+            allotment_seafarer_name: '',
+            allotment_position: '',
         }));
     };
 
     const submit = (event) => {
         event.preventDefault();
+        transform((current) => ({
+            ...current,
+            allotment_seafarer_name: allotment.allotment_seafarer_name,
+            allotment_position: allotment.allotment_position,
+            allotment_vessel_name: allotment.allotment_vessel_name,
+            allotment_monthly_salary: String(allotment.allotment_monthly_salary),
+        }));
         if (contract) put(route('admin.contracts.update', contract.id));
         else post(route('admin.contracts.store'));
+    };
+
+    const changeField = (key, value) => {
+        const allotmentField = allotmentFieldsByContractField[key];
+        if (allotmentField) {
+            setData((current) => ({ ...current, [key]: value, [allotmentField]: '' }));
+        } else {
+            setData(key, value);
+        }
     };
 
     const field = (key, label, type = 'text', options = {}) => (
@@ -102,8 +109,8 @@ export default function ContractForm({ contract, seafarers = [], principals = []
             ) : (
                 <input
                     type={type}
-                    value={data[key] || ''}
-                    onChange={(event) => setData(key, event.target.value)}
+                    value={data[key] ?? ''}
+                    onChange={(event) => changeField(key, event.target.value)}
                     required={options.required || false}
                     disabled={options.disabled || false}
                     min={options.min}
@@ -119,18 +126,6 @@ export default function ContractForm({ contract, seafarers = [], principals = []
     );
 
     const Section = ContractSection;
-
-    useEffect(() => {
-        if (activeTab === 'allotment') {
-            setData((current) => ({
-                ...current,
-                allotment_seafarer_name: current.seafarer_name,
-                allotment_position: current.position,
-                allotment_monthly_salary: current.basic_monthly_salary,
-                allotment_vessel_name: current.vessel_name,
-            }));
-        }
-    }, [activeTab, contract, seafarers]);
 
     return (
         <AdminTabs activeTab="contracts" title={contract ? 'Edit Contract' : 'New Contract'}>
@@ -178,13 +173,13 @@ export default function ContractForm({ contract, seafarers = [], principals = []
                                                 type="button"
                                                 onMouseDown={(event) => event.preventDefault()}
                                                 onClick={() => {
-                                                    setSeafarerSearch(seafarerName(seafarer));
+                                                    setSeafarerSearch(seafarerFullName(seafarer));
                                                     setSeafarerDropdownOpen(false);
                                                     selectSeafarer(seafarer.id);
                                                 }}
                                                 className="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
                                             >
-                                                {seafarerName(seafarer)}
+                                                {seafarerFullName(seafarer)}
                                             </button>
                                         ))}
                                     </div>
@@ -289,22 +284,22 @@ export default function ContractForm({ contract, seafarers = [], principals = []
                 {activeTab === 'allotment' && (
                     <>
                         <Section title="Certificate of Salary Allotment">
-                            <div>
-                                <span className="mb-1 block text-xs font-semibold text-slate-600">Name of Seafarer</span>
-                                <div className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800">{data.allotment_seafarer_name || '—'}</div>
-                            </div>
-                            <div>
-                                <span className="mb-1 block text-xs font-semibold text-slate-600">Position</span>
-                                <div className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800">{data.allotment_position || '—'}</div>
-                            </div>
-                            <div>
-                                <span className="mb-1 block text-xs font-semibold text-slate-600">Vessel Name</span>
-                                <div className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800">{data.allotment_vessel_name || '—'}</div>
-                            </div>
-                            <div>
-                                <span className="mb-1 block text-xs font-semibold text-slate-600">Monthly Salary</span>
-                                <div className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800">{data.allotment_monthly_salary || '—'}</div>
-                            </div>
+                            {[
+                                ['Name of Seafarer', allotment.allotment_seafarer_name],
+                                ['Position', allotment.allotment_position],
+                                ['Vessel Name', allotment.allotment_vessel_name],
+                                ['Basic Monthly Salary', allotment.allotment_monthly_salary],
+                                ['Overtime', allotment.overtime],
+                                ['Leave Pay', allotment.leave_pay],
+                                ['Date of Birth', dateValue(allotment.date_of_birth)],
+                                ['Place of Birth', allotment.place_of_birth],
+                                ['Permanent/Residential Address', allotment.permanent_address],
+                            ].map(([label, value]) => (
+                                <div key={label}>
+                                    <span className="mb-1 block text-xs font-semibold text-slate-600">{label}</span>
+                                    <div className="break-words rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800">{value === '' ? '—' : value}</div>
+                                </div>
+                            ))}
                             {field('allotment_date', 'Date', 'date')}
                             {field('allotment_place', 'Place')}
                         </Section>
