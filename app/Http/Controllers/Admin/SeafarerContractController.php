@@ -126,6 +126,8 @@ class SeafarerContractController extends Controller
         $contract->contract_status = $data['contract_status'];
         if ($data['contract_status'] === 'End Contract') {
             $contract->contract_date ??= $data['contract_date'];
+        }
+        if (in_array($data['contract_status'], ['Extend', 'End Contract'], true) && array_key_exists('end_contract_date', $data)) {
             $contract->end_contract_date = $data['end_contract_date'];
         }
         $contract->updated_by = Auth::id();
@@ -161,7 +163,7 @@ class SeafarerContractController extends Controller
 
     private function validatedData(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'client_id' => ['nullable', 'integer', 'exists:clients,id'],
             'contract_number' => ['nullable', 'string', 'max:100'],
             'status' => ['required', 'in:Draft,Signed,Cancelled'],
@@ -189,6 +191,7 @@ class SeafarerContractController extends Controller
             'duration' => ['nullable', 'integer', 'min:0', 'max:100'],
             'position' => ['nullable', 'string', 'max:255'],
             'basic_monthly_salary' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
+            'currency' => ['nullable', 'string', 'size:3', 'regex:/^[A-Za-z]{3}$/'],
             'hours_of_work' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
             'overtime' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
             'coverage_of_cba' => ['nullable', 'string', 'max:255'],
@@ -241,5 +244,11 @@ class SeafarerContractController extends Controller
             'allottee_3_bank' => ['nullable', 'string', 'max:255'],
             'allottee_3_account_number' => ['nullable', 'string', 'max:255'],
         ]);
+
+        if (isset($data['currency'])) {
+            $data['currency'] = strtoupper($data['currency']);
+        }
+
+        return $data;
     }
 }

@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { formatContractTerm } from './contractTerms.js';
 import { salaryAllotmentDetails } from './salaryAllotment.js';
 
 const upper = (value) => String(value ?? '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -30,8 +31,8 @@ export async function buildContractPdf(templateBytes, contract, allotmentTemplat
     const page = pdf.getPages()[0];
     const c = contract || {};
 
-    const putBaseline = (x, y, width, value, size = 8, useBold = false, align = 'left') => {
-        const text = upper(value);
+    const putBaseline = (x, y, width, value, size = 8, { useBold = false, align = 'left', preserveCase = false } = {}) => {
+        const text = preserveCase ? value : upper(value);
         if (!text) return;
 
         const textFont = useBold ? bold : font;
@@ -46,8 +47,12 @@ export async function buildContractPdf(templateBytes, contract, allotmentTemplat
         });
     };
 
+    const putTerm = (x, y, width, key) => {
+        putBaseline(x, y, width, formatContractTerm(key, c), 8, { preserveCase: true });
+    };
+
     // Start inside each printed underline and fit the value before the underline ends.
-    putBaseline(124, 751, 457, c.seafarer_name, 8.5, true);
+    putBaseline(124, 751, 457, c.seafarer_name, 8.5, { useBold: true });
     putBaseline(167, 739, 121, formatDate(c.date_of_birth), 8);
     putBaseline(368, 739, 212, c.place_of_birth, 8);
     putBaseline(192, 726, 390, c.permanent_address, 7.5);
@@ -56,7 +61,7 @@ export async function buildContractPdf(templateBytes, contract, allotmentTemplat
     putBaseline(354, 713, 84, c.srb_no, 7);
     putBaseline(490, 713, 90, c.sid_no, 7);
 
-    putBaseline(211, 659, 372, c.agency_name, 8, true);
+    putBaseline(211, 659, 372, c.agency_name, 8, { useBold: true });
     putBaseline(260, 647, 322, c.dmw_agency_principal, 8);
     putBaseline(271, 634, 310, c.principal_address, 7.5);
     putBaseline(171, 621, 408, c.shipper_name || c.principal_name, 8);
@@ -70,11 +75,11 @@ export async function buildContractPdf(templateBytes, contract, allotmentTemplat
     putBaseline(321, 533, 47, c.year_built, 8);
     putBaseline(489, 533, 90, c.classification_society, 8);
 
-    putBaseline(172, 457, 398, c.duration, 8);
+    putTerm(172, 457, 398, 'duration');
     putBaseline(111, 444, 459, c.position, 8);
-    putBaseline(178, 431, 392, c.basic_monthly_salary, 8);
-    putBaseline(142, 419, 428, c.hours_of_work, 8);
-    putBaseline(117, 406, 453, c.overtime, 8);
+    putTerm(178, 431, 392, 'basic_monthly_salary');
+    putTerm(142, 419, 428, 'hours_of_work');
+    putTerm(117, 406, 453, 'overtime');
     putBaseline(124, 393, 446, c.leave_pay, 8);
     putBaseline(133, 381, 437, c.coverage_of_cba, 8);
     putBaseline(264, 368, 306, c.collective_bargaining_agreement || 'NONE', 8);
@@ -85,10 +90,10 @@ export async function buildContractPdf(templateBytes, contract, allotmentTemplat
     putBaseline(521, 229, 56, c.contract_place, 7.5);
 
     // The template's signature rules are 223 points wide, at y=169 and y=65.
-    putBaseline(58.25, 175, 223.25, c.seafarer_signature_name, 8, true, 'center');
-    putBaseline(329.5, 175, 223.25, c.employer_name, 8, true, 'center');
+    putBaseline(58.25, 175, 223.25, c.seafarer_signature_name, 8, { useBold: true, align: 'center' });
+    putBaseline(329.5, 175, 223.25, c.employer_name, 8, { useBold: true, align: 'center' });
 
-    putBaseline(190.4, 73, 223.25, c.approved_by_name, 8, true, 'center');
+    putBaseline(190.4, 73, 223.25, c.approved_by_name, 8, { useBold: true, align: 'center' });
     // Cover the approval-date caption printed in the template.
     page.drawRectangle({ x: 263, y: 35, width: 86, height: 14, color: rgb(1, 1, 1) });
 

@@ -1,6 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft, Printer, Save } from 'lucide-react';
 import AdminTabs from '@/Components/Admin/AdminTabs';
+import { contractTermUnits } from '@/Utils/contractTerms';
 import { allotmentFieldsByContractField, salaryAllotmentDetails, seafarerFullName } from '@/Utils/salaryAllotment';
 import { useState } from 'react';
 
@@ -8,7 +9,7 @@ const emptyContract = {
     client_id: '', contract_number: '', status: 'Draft', seafarer_name: '', date_of_birth: '', place_of_birth: '', permanent_address: '', registration_no: '', srb_no: '', sid_no: '',
     agency_name: '', agency_address: '', dmw_agency_principal: '', principal_name: '', principal_address: '', shipper_name: '', shipper_address: '',
     vessel_name: '', imo_number: '', gross_registered_tonnage: '', year_built: '', flag: '', vessel_type: '', classification_society: '',
-    duration: '', position: '', basic_monthly_salary: '', hours_of_work: '', overtime: '', coverage_of_cba: '', leave_pay: '', collective_bargaining_agreement: '',
+    duration: '', position: '', basic_monthly_salary: '', currency: '', hours_of_work: '', overtime: '', coverage_of_cba: '', leave_pay: '', collective_bargaining_agreement: '',
     contract_date: '', contract_place: '', contract_status: '', end_contract_date: '', seafarer_signature_name: '', employer_name: '', employer_designation: '', approved_by_name: '',
     approved_by_designation: '', dmw_place: '', approved_date: '',
     allotment_seafarer_name: '', allotment_position: '', allotment_vessel_name: '', allotment_monthly_salary: '', allotment_amount: '',
@@ -120,6 +121,8 @@ export default function ContractForm({ contract, seafarers = [], principals = []
                     onChange={(event) => changeField(key, event.target.value)}
                     required={options.required || false}
                     disabled={options.disabled || false}
+                    maxLength={options.maxLength}
+                    placeholder={options.placeholder}
                     min={options.min}
                     max={options.max}
                     step={options.step}
@@ -250,11 +253,14 @@ export default function ContractForm({ contract, seafarers = [], principals = []
                         </Section>
 
                         <Section title="Contract Terms">
-                            {field('duration', 'Duration of Contract', 'number', { min: 0, step: 1, inputMode: 'numeric', pattern: '[0-9]*' })}
+                            {field('duration', `Duration of Contract (${contractTermUnits.duration})`, 'number', { min: 0, step: 1, inputMode: 'numeric', pattern: '[0-9]*' })}
                             {field('position', 'Position')}
-                            {field('basic_monthly_salary', 'Basic Monthly Salary', 'number', { min: 0, step: '0.01', inputMode: 'decimal', pattern: '[0-9]*(\\.[0-9]+)?' })}
-                            {field('hours_of_work', 'Hours of Work', 'number', { min: 0, step: '0.01', inputMode: 'decimal', pattern: '[0-9]*(\\.[0-9]+)?' })}
-                            {field('overtime', 'Overtime', 'number', { min: 0, step: '0.01', inputMode: 'decimal', pattern: '[0-9]*(\\.[0-9]+)?' })}
+                            <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 sm:col-span-2 xl:col-span-1">
+                                {field('currency', 'Currency', 'text', { maxLength: 3, pattern: '[A-Za-z]{3}', placeholder: 'e.g. USD' })}
+                                {field('basic_monthly_salary', `Basic Monthly Salary (${contractTermUnits.basic_monthly_salary})`, 'number', { min: 0, step: '0.01', inputMode: 'decimal', pattern: '[0-9]*(\\.[0-9]+)?' })}
+                            </div>
+                            {field('hours_of_work', `Hours of Work (${contractTermUnits.hours_of_work})`, 'number', { min: 0, step: '0.01', inputMode: 'decimal', pattern: '[0-9]*(\\.[0-9]+)?' })}
+                            {field('overtime', `Overtime (${contractTermUnits.overtime})`, 'number', { min: 0, step: '0.01', inputMode: 'decimal', pattern: '[0-9]*(\\.[0-9]+)?' })}
                             {field('leave_pay', 'Leave Pay', 'number', { min: 0, step: '0.01', inputMode: 'decimal', pattern: '[0-9]*(\\.[0-9]+)?' })}
                             {field('coverage_of_cba', 'Point of Hire')}
                             {field('collective_bargaining_agreement', 'Collective Bargaining Agreement (If Any)')}

@@ -13,6 +13,7 @@ function ContractStatusModal({ contract, onClose }) {
         end_contract_date: contract.end_contract_date?.slice(0, 10) ?? '',
     });
     const ending = data.contract_status === 'End Contract';
+    const showEndDate = ending || data.contract_status === 'Extend';
     const fieldClass = 'mt-1 block w-full rounded border-slate-300 text-sm';
 
     const save = (event) => {
@@ -52,10 +53,10 @@ function ContractStatusModal({ contract, onClose }) {
                             <InputError id="update-contract-date-error" message={errors.contract_date} className="mt-1" />
                         </div>
                     )}
-                    {ending && (
+                    {showEndDate && (
                         <div>
                             <label htmlFor="update-end-contract-date" className="text-sm font-medium text-slate-700">End Contract Date</label>
-                            <input id="update-end-contract-date" type="date" required value={data.end_contract_date} className={fieldClass}
+                            <input id="update-end-contract-date" type="date" required={ending} value={data.end_contract_date} className={fieldClass}
                                 onChange={(event) => setData('end_contract_date', event.target.value)}
                                 aria-invalid={Boolean(errors.end_contract_date)} aria-describedby={errors.end_contract_date ? 'update-end-contract-date-error' : undefined} />
                             <InputError id="update-end-contract-date-error" message={errors.end_contract_date} className="mt-1" />
@@ -134,6 +135,7 @@ export default function ContractsIndex({ contracts, filters = {}, statusMessage 
                                     <th className="border-b px-4 py-3">Seafarer</th>
                                     <th className="border-b px-4 py-3">Vessel</th>
                                     <th className="border-b px-4 py-3">Principal</th>
+                                    <th className="border-b px-4 py-3">Currency</th>
                                     <th className="border-b px-4 py-3">Status</th>
                                     <th className="border-b px-4 py-3">Contract Date</th>
                                     <th className="border-b px-4 py-3">Contract Status</th>
@@ -148,6 +150,7 @@ export default function ContractsIndex({ contracts, filters = {}, statusMessage 
                                         <td className="px-4 py-4 text-slate-700">{contract.seafarer_name || 'Not set'}</td>
                                         <td className="px-4 py-4 text-slate-600">{contract.vessel_name || 'Not set'}</td>
                                         <td className="px-4 py-4 text-slate-600">{contract.principal_name || 'Not set'}</td>
+                                        <td className="px-4 py-4 text-slate-600">{contract.currency || 'Not set'}</td>
                                         <td className="px-4 py-4"><span className="rounded bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">{contract.status}</span></td>
                                         <td className="px-4 py-4">{formatDate(contract.contract_date)}</td>
                                         <td className="px-4 py-4">{contract.contract_status}</td>
@@ -166,7 +169,7 @@ export default function ContractsIndex({ contracts, filters = {}, statusMessage 
                                         </td>
                                     </tr>
                                 )) : (
-                                    <tr><td colSpan="9" className="px-5 py-14 text-center text-sm text-slate-500">No contracts found.</td></tr>
+                                    <tr><td colSpan="10" className="px-5 py-14 text-center text-sm text-slate-500">No contracts found.</td></tr>
                                 )}
                             </tbody>
                         </table>

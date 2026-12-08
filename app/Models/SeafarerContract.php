@@ -13,7 +13,7 @@ class SeafarerContract extends Model
         'agency_name', 'agency_address', 'dmw_agency_principal', 'principal_name', 'principal_address',
         'shipper_name', 'shipper_address', 'vessel_name', 'imo_number', 'gross_registered_tonnage',
         'year_built', 'flag', 'vessel_type', 'classification_society', 'duration', 'position',
-        'basic_monthly_salary', 'hours_of_work', 'overtime', 'coverage_of_cba', 'leave_pay',
+        'basic_monthly_salary', 'currency', 'hours_of_work', 'overtime', 'coverage_of_cba', 'leave_pay',
         'collective_bargaining_agreement', 'contract_date', 'contract_place',
         'contract_status', 'end_contract_date',
         'seafarer_signature_name', 'employer_name', 'employer_designation',

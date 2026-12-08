@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, Printer } from 'lucide-react';
 import AdminTabs from '@/Components/Admin/AdminTabs';
+import { formatContractTerm } from '@/Utils/contractTerms';
 import { useEffect, useState } from 'react';
 
 function display(value) {
@@ -214,7 +215,7 @@ export default function ContractPrint({ contract }) {
                             <tr>
                                 <td style={{ width: '58%' }}>1.1. Duration of Contract</td>
                                 <td>:</td>
-                                <td><strong>{display(c.duration).toUpperCase()}</strong></td>
+                                <td><strong>{formatContractTerm('duration', c)}</strong></td>
                             </tr>
                             <tr>
                                 <td>1.2. Position</td>
@@ -224,17 +225,17 @@ export default function ContractPrint({ contract }) {
                             <tr>
                                 <td>1.3. Basic Monthly Salary</td>
                                 <td>:</td>
-                                <td>{display(c.basic_monthly_salary).toUpperCase()}</td>
+                                <td>{formatContractTerm('basic_monthly_salary', c)}</td>
                             </tr>
                             <tr>
                                 <td>1.4. Hours of Work</td>
                                 <td>:</td>
-                                <td>{display(c.hours_of_work).toUpperCase()}</td>
+                                <td>{formatContractTerm('hours_of_work', c)}</td>
                             </tr>
                             <tr>
                                 <td>1.5. Overtime</td>
                                 <td>:</td>
-                                <td>{display(c.overtime).toUpperCase()}</td>
+                                <td>{formatContractTerm('overtime', c)}</td>
                             </tr>
                             <tr>
                                 <td>1.6. Leave Pay</td>

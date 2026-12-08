@@ -12,6 +12,26 @@ class AdminContractStatusTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_admin_can_save_a_new_end_date_when_extending_a_contract(): void
+    {
+        $contract = SeafarerContract::create([
+            'contract_status' => 'Onboard',
+            'end_contract_date' => '2026-12-03',
+        ]);
+        $listing = route('admin.contracts.index');
+
+        $this->actingAs(User::factory()->create())->from($listing)
+            ->patch(route('admin.contracts.status.update', $contract), [
+                'contract_status' => 'Extend',
+                'end_contract_date' => '2027-01-03',
+            ])
+            ->assertRedirect($listing)
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('Extend', $contract->refresh()->contract_status);
+        $this->assertSame('2027-01-03', $contract->end_contract_date->toDateString());
+    }
+
     public function test_admin_can_end_a_contract_from_the_filtered_listing(): void
     {
         $admin = User::factory()->create();
